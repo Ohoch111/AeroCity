@@ -208,7 +208,7 @@
     controls.target.set(100, 0, 100);
 
     // Grid Floor
-    const gridHelper = new THREE.GridHelper(300, 30, 0x475569, 0x1e293b);
+    const gridHelper = new THREE.GridHelper(200, 20, 0x475569, 0x1e293b);
     gridHelper.position.set(100, 0, 100);
     scene.add(gridHelper);
 
@@ -224,6 +224,9 @@
     let currentWindAngle = 225.0; // SW default for Astana
     let buildingMeshes = [];
     let particleSystem = null;
+    let flowU = null;
+    let flowV = null;
+    let flowResolution = 64;
 
     // Default Astana Wind Rose Sectors
     const SECTORS = [
@@ -265,16 +268,17 @@
 
         const shape = new THREE.Shape();
         coords.forEach((pt, i) => {
-          if (i === 0) shape.moveTo(pt[0], pt[1]);
-          else shape.lineTo(pt[0], pt[1]);
+          // Negate Y so that after rotateX(-PI/2), Z becomes -(-Y) = +Y (matches [0, 200] particle box!)
+          if (i === 0) shape.moveTo(pt[0], -pt[1]);
+          else shape.lineTo(pt[0], -pt[1]);
         });
 
         const extrudeSettings = { depth: h, bevelEnabled: false };
         const geom = new THREE.ExtrudeGeometry(shape, extrudeSettings);
-        geom.rotateX(-Math.PI / 2); // +Z extrusion points +Y UP
+        geom.rotateX(-Math.PI / 2); // Extrusion +Z becomes +Y (UP)
 
         const mat = new THREE.MeshStandardMaterial({
-          color: 0x334155,
+          color: 0x243048,
           roughness: 0.35,
           metalness: 0.45
         });
@@ -305,7 +309,7 @@
     particleGeometry.setAttribute('position', new THREE.BufferAttribute(particlePositions, 3));
     const particleMaterial = new THREE.PointsMaterial({
       color: 0x38bdf8,
-      size: 4.2,
+      size: 3.8,
       transparent: true,
       opacity: 0.85,
       blending: THREE.AdditiveBlending
@@ -317,15 +321,28 @@
     function animateParticles() {
       const positions = particleGeometry.attributes.position.array;
       const rad = (currentWindAngle * Math.PI) / 180.0;
-      // Flow velocity direction (wind from angle theta blows towards theta + 180)
-      const baseDx = -Math.sin(rad) * 1.2;
-      const baseDz = -Math.cos(rad) * 1.2;
+      // Default unperturbed vector if no flow field
+      const baseDx = -Math.sin(rad) * 1.0;
+      const baseDz = -Math.cos(rad) * 1.0;
 
       for (let i = 0; i < PARTICLE_COUNT; i++) {
-        positions[i * 3 + 0] += baseDx;
-        positions[i * 3 + 2] += baseDz;
+        const px = positions[i * 3 + 0];
+        const pz = positions[i * 3 + 2];
 
-        // Wrap around boundaries
+        let dx = baseDx;
+        let dz = baseDz;
+
+        if (flowU && flowV) {
+          const gx = Math.min(flowResolution - 1, Math.max(0, Math.floor((px / 200.0) * flowResolution)));
+          const gz = Math.min(flowResolution - 1, Math.max(0, Math.floor((pz / 200.0) * flowResolution)));
+          dx = flowU[gz][gx] * 0.16;
+          dz = flowV[gz][gx] * 0.16;
+        }
+
+        positions[i * 3 + 0] += dx;
+        positions[i * 3 + 2] += dz;
+
+        // Wrap around boundaries [0, 200]
         if (positions[i * 3 + 0] < 0) positions[i * 3 + 0] = 200;
         if (positions[i * 3 + 0] > 200) positions[i * 3 + 0] = 0;
         if (positions[i * 3 + 2] < 0) positions[i * 3 + 2] = 200;
@@ -465,6 +482,12 @@
     }
 
     function updateDashboard(data) {
+      if (data.u_grid && data.v_grid) {
+        flowU = data.u_grid;
+        flowV = data.v_grid;
+        flowResolution = data.grid_resolution || 64;
+      }
+
       if (data.comfort_stats) {
         document.getElementById('stat-sit').innerText = `${data.comfort_stats.sitting_comfortable_pct || 48}%`;
         document.getElementById('stat-danger').innerText = `${data.comfort_stats.dangerous_pct || 14}%`;
