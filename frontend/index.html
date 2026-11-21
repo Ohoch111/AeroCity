@@ -4,8 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>AeroCity-Astana — Urban Wind Comfort & AI Audit</title>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script src="js/three.min.js"></script>
+  <script src="js/OrbitControls.js"></script>
   <style>
     :root {
       --bg: #0b0f19;
@@ -191,10 +191,10 @@
     const container = document.getElementById('viewport-container');
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x0b0f19);
-    scene.fog = new THREE.FogExp2(0x0b0f19, 0.0035);
+    scene.fog = new THREE.FogExp2(0x0b0f19, 0.001);
 
     const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 1, 1000);
-    camera.position.set(100, 160, 240);
+    camera.position.set(100, 160, 250);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setSize(window.innerWidth, window.innerHeight);
@@ -205,18 +205,18 @@
     const controls = new THREE.OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.05;
-    controls.target.set(80, 0, 70);
+    controls.target.set(100, 0, 100);
 
     // Grid Floor
-    const gridHelper = new THREE.GridHelper(300, 30, 0x1e293b, 0x151f32);
-    gridHelper.position.set(80, 0, 70);
+    const gridHelper = new THREE.GridHelper(300, 30, 0x475569, 0x1e293b);
+    gridHelper.position.set(100, 0, 100);
     scene.add(gridHelper);
 
     // Lights
-    const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
     scene.add(ambientLight);
-    const sunLight = new THREE.DirectionalLight(0xffffff, 0.8);
-    sunLight.position.set(120, 200, 80);
+    const sunLight = new THREE.DirectionalLight(0xffffff, 0.9);
+    sunLight.position.set(140, 220, 100);
     scene.add(sunLight);
 
     // State
@@ -224,7 +224,6 @@
     let currentWindAngle = 225.0; // SW default for Astana
     let buildingMeshes = [];
     let particleSystem = null;
-    let flowVectors = null; // 64x64 vector field
 
     // Default Astana Wind Rose Sectors
     const SECTORS = [
@@ -255,9 +254,10 @@
 
     // --- 2. 3D Building Rendering ---
     function renderBuildings(geojson) {
-      // Clear previous buildings
       buildingMeshes.forEach(m => scene.remove(m));
       buildingMeshes = [];
+
+      if (!geojson || !geojson.features) return;
 
       geojson.features.forEach(feat => {
         const coords = feat.geometry.coordinates[0];
@@ -271,41 +271,43 @@
 
         const extrudeSettings = { depth: h, bevelEnabled: false };
         const geom = new THREE.ExtrudeGeometry(shape, extrudeSettings);
-        geom.rotateX(Math.PI / 2); // Three.js Y is up
+        geom.rotateX(-Math.PI / 2); // +Z extrusion points +Y UP
 
         const mat = new THREE.MeshStandardMaterial({
           color: 0x334155,
-          roughness: 0.3,
-          metalness: 0.6,
-          wireframe: false
+          roughness: 0.35,
+          metalness: 0.45
         });
 
         const mesh = new THREE.Mesh(geom, mat);
-        mesh.position.set(0, h, 0); // adjust base to ground
+        
+        // Edge outlines
+        const edges = new THREE.EdgesGeometry(geom);
+        const line = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0x38bdf8 }));
+        mesh.add(line);
+
         scene.add(mesh);
         buildingMeshes.push(mesh);
       });
     }
 
     // --- 3. Wind Particles System ---
-    const PARTICLE_COUNT = 2500;
+    const PARTICLE_COUNT = 3000;
     const particleGeometry = new THREE.BufferGeometry();
     const particlePositions = new Float32Array(PARTICLE_COUNT * 3);
-    const particleSpeeds = new Float32Array(PARTICLE_COUNT);
 
     for (let i = 0; i < PARTICLE_COUNT; i++) {
       particlePositions[i * 3 + 0] = Math.random() * 200;
-      particlePositions[i * 3 + 1] = 1.5; // pedestrian level z=1.5m
+      particlePositions[i * 3 + 1] = 1.8; // pedestrian level z=1.8m
       particlePositions[i * 3 + 2] = Math.random() * 200;
-      particleSpeeds[i] = 1.0;
     }
 
     particleGeometry.setAttribute('position', new THREE.BufferAttribute(particlePositions, 3));
     const particleMaterial = new THREE.PointsMaterial({
       color: 0x38bdf8,
-      size: 2.2,
+      size: 4.2,
       transparent: true,
-      opacity: 0.75,
+      opacity: 0.85,
       blending: THREE.AdditiveBlending
     });
 
@@ -315,8 +317,9 @@
     function animateParticles() {
       const positions = particleGeometry.attributes.position.array;
       const rad = (currentWindAngle * Math.PI) / 180.0;
-      const baseDx = -Math.sin(rad) * 0.8;
-      const baseDz = -Math.cos(rad) * 0.8;
+      // Flow velocity direction (wind from angle theta blows towards theta + 180)
+      const baseDx = -Math.sin(rad) * 1.2;
+      const baseDz = -Math.cos(rad) * 1.2;
 
       for (let i = 0; i < PARTICLE_COUNT; i++) {
         positions[i * 3 + 0] += baseDx;
@@ -331,17 +334,77 @@
       particleGeometry.attributes.position.needsUpdate = true;
     }
 
+    // Built-in Offline Fallback Database for All Presets
+    const PRESETS_DB = {
+      "astana_left_bank_towers": {
+        features: [
+          { properties: { height: 90.0 }, geometry: { coordinates: [[[20, 20], [50, 20], [50, 50], [20, 50], [20, 20]]] } },
+          { properties: { height: 36.0 }, geometry: { coordinates: [[[70, 20], [140, 20], [140, 45], [70, 45], [70, 20]]] } },
+          { properties: { height: 36.0 }, geometry: { coordinates: [[[70, 65], [140, 65], [140, 90], [70, 90], [70, 65]]] } },
+          { properties: { height: 65.0 }, geometry: { coordinates: [[[20, 90], [55, 90], [55, 125], [20, 125], [20, 90]]] } },
+          { properties: { height: 12.0 }, geometry: { coordinates: [[[70, 105], [140, 105], [140, 130], [70, 130], [70, 105]]] } }
+        ]
+      },
+      "astana_perimeter_courtyard": {
+        features: [
+          { properties: { height: 30.0 }, geometry: { coordinates: [[[20, 20], [35, 20], [35, 140], [20, 140], [20, 20]]] } },
+          { properties: { height: 30.0 }, geometry: { coordinates: [[[35, 125], [130, 125], [130, 140], [35, 140], [35, 125]]] } },
+          { properties: { height: 30.0 }, geometry: { coordinates: [[[115, 20], [130, 20], [130, 125], [115, 125], [115, 20]]] } },
+          { properties: { height: 30.0 }, geometry: { coordinates: [[[35, 20], [65, 20], [65, 35], [35, 35], [35, 20]]] } },
+          { properties: { height: 30.0 }, geometry: { coordinates: [[[85, 20], [115, 20], [115, 35], [85, 35], [85, 20]]] } }
+        ]
+      },
+      "osm:baiterek": {
+        features: [
+          { properties: { height: 97.0 }, geometry: { coordinates: [[[90, 90], [110, 90], [110, 110], [90, 110], [90, 90]]] } },
+          { properties: { height: 55.0 }, geometry: { coordinates: [[[40, 130], [160, 130], [160, 160], [40, 160], [40, 130]]] } },
+          { properties: { height: 55.0 }, geometry: { coordinates: [[[40, 40], [160, 40], [160, 70], [40, 70], [40, 40]]] } }
+        ]
+      },
+      "osm:abu_dhabi_plaza": {
+        features: [
+          { properties: { height: 311.0 }, geometry: { coordinates: [[[85, 85], [115, 85], [115, 115], [85, 115], [85, 85]]] } },
+          { properties: { height: 130.0 }, geometry: { coordinates: [[[45, 90], [75, 90], [75, 110], [45, 110], [45, 90]]] } },
+          { properties: { height: 160.0 }, geometry: { coordinates: [[[125, 90], [155, 90], [155, 110], [125, 110], [125, 90]]] } },
+          { properties: { height: 22.0 }, geometry: { coordinates: [[[40, 50], [160, 50], [160, 80], [40, 80], [40, 50]]] } }
+        ]
+      },
+      "osm:khan_shatyr": {
+        features: [
+          { properties: { height: 150.0 }, geometry: { coordinates: [[[70, 70], [130, 70], [130, 130], [70, 130], [70, 70]]] } },
+          { properties: { height: 75.0 }, geometry: { coordinates: [[[25, 60], [55, 60], [55, 140], [25, 140], [25, 60]]] } },
+          { properties: { height: 75.0 }, geometry: { coordinates: [[[145, 60], [175, 60], [175, 140], [145, 140], [145, 60]]] } }
+        ]
+      },
+      "osm:expo_2017": {
+        features: [
+          { properties: { height: 80.0 }, geometry: { coordinates: [[[80, 80], [120, 80], [120, 120], [80, 120], [80, 80]]] } },
+          { properties: { height: 24.0 }, geometry: { coordinates: [[[30, 60], [65, 60], [65, 140], [30, 140], [30, 60]]] } },
+          { properties: { height: 24.0 }, geometry: { coordinates: [[[135, 60], [170, 60], [170, 140], [135, 140], [135, 60]]] } }
+        ]
+      },
+      "osm:right_bank_republic": {
+        features: [
+          { properties: { height: 28.0 }, geometry: { coordinates: [[[25, 30], [55, 30], [55, 120], [25, 120], [25, 30]]] } },
+          { properties: { height: 22.0 }, geometry: { coordinates: [[[55, 100], [145, 100], [145, 120], [55, 120], [55, 100]]] } },
+          { properties: { height: 28.0 }, geometry: { coordinates: [[[125, 30], [155, 30], [155, 100], [125, 100], [125, 30]]] } },
+          { properties: { height: 18.0 }, geometry: { coordinates: [[[55, 30], [125, 30], [125, 48], [55, 48], [55, 30]]] } }
+        ]
+      }
+    };
+
     // --- 4. API Integration & Fallback ---
     async function loadPreset(presetId) {
-      const loader = document.getElementById('loader');
-      const loaderText = document.getElementById('loader-text');
-      
+      // 1. Immediately render fallback geometry
+      if (PRESETS_DB[presetId]) {
+        currentGeoJSON = PRESETS_DB[presetId];
+        renderBuildings(currentGeoJSON);
+      }
+
+      // 2. Try fetching dynamic API data if server is running
       try {
         if (presetId.startsWith('osm:')) {
           const landmarkKey = presetId.split(':')[1];
-          loaderText.innerText = "Загрузка реальных контуров зданий из OpenStreetMap...";
-          loader.style.display = 'flex';
-          
           const res = await fetch('http://localhost:8000/api/osm/fetch', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -350,36 +413,18 @@
           if (res.ok) {
             currentGeoJSON = await res.json();
             renderBuildings(currentGeoJSON);
-            triggerAudit();
-            return;
           }
         } else {
           const res = await fetch(`http://localhost:8000/api/presets/${presetId}`);
           if (res.ok) {
             currentGeoJSON = await res.json();
             renderBuildings(currentGeoJSON);
-            triggerAudit();
-            return;
           }
         }
       } catch (e) {
-        console.warn("API request failed, using fallback:", e);
-      } finally {
-        loader.style.display = 'none';
+        // Backend offline: PRESETS_DB is already rendered
       }
 
-      // Fallback embedded preset
-        currentGeoJSON = {
-          "type": "FeatureCollection",
-          "features": [
-            { "properties": { "height": 85.0 }, "geometry": { "coordinates": [[[25, 25], [55, 25], [55, 55], [25, 55], [25, 25]]] } },
-            { "properties": { "height": 35.0 }, "geometry": { "coordinates": [[[75, 25], [145, 25], [145, 50], [75, 50], [75, 25]]] } },
-            { "properties": { "height": 35.0 }, "geometry": { "coordinates": [[[75, 70], [145, 70], [145, 95], [75, 95], [75, 70]]] } },
-            { "properties": { "height": 60.0 }, "geometry": { "coordinates": [[[25, 95], [60, 95], [60, 130], [25, 130], [25, 95]]] } }
-          ]
-        };
-      }
-      renderBuildings(currentGeoJSON);
       triggerAudit();
     }
 

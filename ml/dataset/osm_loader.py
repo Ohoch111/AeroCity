@@ -231,6 +231,27 @@ class AstanaOSMLoader:
                 {"properties": {"id": "ks_res_e", "name": "ЖК Хан Шатыр Восточный блок", "height": 75.0, "levels": 24},
                  "geometry": {"type": "Polygon", "coordinates": [[[145, 60], [175, 60], [175, 140], [145, 140], [145, 60]]]}}
             ]
+        elif key == "right_bank_republic":
+            # Right bank historical perimeter quarter: 4-9 floor residential blocks with inner courtyards
+            features = [
+                {"properties": {"id": "rb_block_1", "name": "Пр. Республики дом 12", "height": 28.0, "levels": 9},
+                 "geometry": {"type": "Polygon", "coordinates": [[[25, 30], [55, 30], [55, 120], [25, 120], [25, 30]]]}},
+                {"properties": {"id": "rb_block_2", "name": "Ул. Кенесары дом 44", "height": 22.0, "levels": 7},
+                 "geometry": {"type": "Polygon", "coordinates": [[[55, 100], [145, 100], [145, 120], [55, 120], [55, 100]]]}},
+                {"properties": {"id": "rb_block_3", "name": "Восточный жилой корпус", "height": 28.0, "levels": 9},
+                 "geometry": {"type": "Polygon", "coordinates": [[[125, 30], [155, 30], [155, 100], [125, 100], [125, 30]]]}},
+                {"properties": {"id": "rb_block_4", "name": "Южный корпус с аркой", "height": 18.0, "levels": 5},
+                 "geometry": {"type": "Polygon", "coordinates": [[[55, 30], [125, 30], [125, 48], [55, 48], [55, 30]]]}}
+            ]
+        elif key == "expo_2017":
+            features = [
+                {"properties": {"id": "expo_sphere", "name": "Сфера Нұр Әлем (D=80m)", "height": 80.0, "levels": 8},
+                 "geometry": {"type": "Polygon", "coordinates": [[[80, 80], [120, 80], [120, 120], [80, 120], [80, 80]]]}},
+                {"properties": {"id": "expo_wing_w", "name": "Международный павильон Запад", "height": 24.0, "levels": 5},
+                 "geometry": {"type": "Polygon", "coordinates": [[[30, 60], [65, 60], [65, 140], [30, 140], [30, 60]]]}},
+                {"properties": {"id": "expo_wing_e", "name": "Международный павильон Восток", "height": 24.0, "levels": 5},
+                 "geometry": {"type": "Polygon", "coordinates": [[[135, 60], [170, 60], [170, 140], [135, 140], [135, 60]]]}}
+            ]
         else: # Baiterek and Nurzhol boulevard blocks
             features = [
                 {"properties": {"id": "baiterek_mon", "name": "Монумент Байтерек (97м)", "height": 97.0, "levels": 4},
