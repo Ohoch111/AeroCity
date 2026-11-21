@@ -1,0 +1,47 @@
+{
+  "type": "FeatureCollection",
+  "name": "Astana Perimeter Courtyard Block",
+  "description": "Typical semi-enclosed perimeter courtyard block in Astana with wind archways / arch bottlenecks.",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": { "id": "wing_west", "name": "West Residential Wing", "height": 30.0, "levels": 10 },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[20, 20], [35, 20], [35, 140], [20, 140], [20, 20]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "id": "wing_north", "name": "North Residential Wing", "height": 30.0, "levels": 10 },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[35, 125], [130, 125], [130, 140], [35, 140], [35, 125]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "id": "wing_east", "name": "East Residential Wing", "height": 30.0, "levels": 10 },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[115, 20], [130, 20], [130, 125], [115, 125], [115, 20]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "id": "wing_south_left", "name": "South Wing Left", "height": 30.0, "levels": 10 },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[35, 20], [65, 20], [65, 35], [35, 35], [35, 20]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "id": "wing_south_right", "name": "South Wing Right (Gate gap)", "height": 30.0, "levels": 10 },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[85, 20], [115, 20], [115, 35], [85, 35], [85, 20]]]
+      }
+    }
+  ]
+}

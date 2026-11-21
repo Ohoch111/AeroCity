@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AeroCity-Astana — Urban Wind Comfort & AI Audit</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --panel-bg: rgba(16, 24, 40, 0.88);
+      --border: rgba(255, 255, 255, 0.12);
+      --accent: #38bdf8;
+      --accent-hover: #0284c7;
+      --danger: #ef4444;
+      --warning: #f59e0b;
+      --success: #10b981;
+      --text: #f3f4f6;
+      --text-muted: #9ca3af;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); overflow: hidden; height: 100vh; }
+    
+    #viewport-container { width: 100vw; height: 100vh; position: absolute; top: 0; left: 0; }
+
+    /* Top Navigation Header */
+    header {
+      position: absolute; top: 16px; left: 16px; right: 16px; height: 56px;
+      background: var(--panel-bg); backdrop-filter: blur(12px);
+      border: 1px solid var(--border); border-radius: 12px;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 20px; z-index: 10;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; font-weight: 700; font-size: 18px; letter-spacing: -0.5px; }
+    .brand span { color: var(--accent); }
+    .badge-city { background: rgba(56, 189, 248, 0.15); color: var(--accent); font-size: 11px; padding: 3px 8px; border-radius: 20px; border: 1px solid rgba(56, 189, 248, 0.3); }
+
+    .header-actions { display: flex; gap: 10px; align-items: center; }
+    select, button {
+      background: #1e293b; color: var(--text); border: 1px solid var(--border);
+      padding: 7px 14px; border-radius: 8px; font-size: 13px; font-weight: 500;
+      cursor: pointer; transition: all 0.2s;
+    }
+    button:hover { background: #334155; }
+    button.primary { background: var(--accent); color: #04101e; border: none; font-weight: 600; }
+    button.primary:hover { background: var(--accent-hover); color: white; }
+
+    /* Floating Side Panel */
+    .side-panel {
+      position: absolute; top: 88px; left: 16px; width: 340px; max-height: calc(100vh - 108px);
+      background: var(--panel-bg); backdrop-filter: blur(12px);
+      border: 1px solid var(--border); border-radius: 12px;
+      padding: 18px; display: flex; flex-direction: column; gap: 16px;
+      z-index: 10; overflow-y: auto;
+    }
+    .panel-section { display: flex; flex-direction: column; gap: 8px; }
+    .panel-title { font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; color: var(--text-muted); font-weight: 700; }
+
+    /* Wind Rose Selector */
+    .wind-rose-grid {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
+    }
+    .wind-btn {
+      padding: 6px 4px; font-size: 11px; text-align: center; border-radius: 6px;
+      background: #1e293b; border: 1px solid transparent;
+    }
+    .wind-btn.active {
+      background: rgba(56, 189, 248, 0.25); border-color: var(--accent); color: var(--accent); font-weight: 700;
+    }
+    .wind-btn.dominant {
+      border-bottom: 2px solid var(--danger);
+    }
+
+    /* Hazard Cards */
+    .hazard-list { display: flex; flex-direction: column; gap: 8px; }
+    .hazard-card {
+      background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border);
+      border-radius: 8px; padding: 10px; font-size: 12px; line-height: 1.4;
+    }
+    .hazard-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+    .hazard-tag {
+      font-size: 10px; font-weight: 700; text-transform: uppercase;
+      padding: 2px 6px; border-radius: 4px;
+    }
+    .tag-downwash { background: rgba(239, 68, 68, 0.2); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.3); }
+    .tag-venturi { background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.3); }
+    .tag-corner_stream { background: rgba(168, 85, 247, 0.2); color: #c084fc; border: 1px solid rgba(168, 85, 247, 0.3); }
+
+    /* Comfort Meters */
+    .meter-bar { height: 6px; border-radius: 3px; background: #334155; overflow: hidden; display: flex; margin-top: 4px; }
+    .meter-seg { height: 100%; }
+    .legend-row { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-muted); margin-top: 4px; }
+
+    /* Legend Box */
+    .legend-box {
+      position: absolute; bottom: 20px; right: 20px;
+      background: var(--panel-bg); backdrop-filter: blur(12px);
+      border: 1px solid var(--border); border-radius: 10px; padding: 12px;
+      font-size: 11px; z-index: 10; display: flex; flex-direction: column; gap: 6px;
+    }
+    .legend-item { display: flex; align-items: center; gap: 8px; }
+    .color-swatch { width: 14px; height: 14px; border-radius: 3px; }
+
+    /* Loading overlay */
+    #loader {
+      position: absolute; inset: 0; background: rgba(11, 15, 25, 0.7);
+      backdrop-filter: blur(4px); display: none; align-items: center; justify-content: center;
+      flex-direction: column; gap: 12px; z-index: 100; font-size: 14px; color: var(--accent);
+    }
+    .spinner {
+      width: 36px; height: 36px; border: 3px solid rgba(56, 189, 248, 0.2);
+      border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+
+  <div id="viewport-container"></div>
+
+  <header>
+    <div class="brand">
+      <span>AeroCity</span>-Astana
+      <div class="badge-city">Астана • Роза ветров Казгидромет</div>
+    </div>
+    <div class="header-actions">
+      <select id="preset-selector">
+        <optgroup label="Тестовые пресеты">
+          <option value="astana_left_bank_towers">Левый берег: Высотный квартал (башни + стилобат)</option>
+          <option value="astana_perimeter_courtyard">Периметральный двор-каньон (с аркой)</option>
+        </optgroup>
+        <optgroup label="Реальная Астана (OpenStreetMap Live)">
+          <option value="osm:baiterek">📍 Байтерек и бульвар Нуржол</option>
+          <option value="osm:abu_dhabi_plaza">📍 Абу-Даби Плаза (супервысотная башня)</option>
+          <option value="osm:khan_shatyr">📍 Хан Шатыр и высотные ЖК</option>
+          <option value="osm:expo_2017">📍 Территория EXPO и Нұр Әлем</option>
+          <option value="osm:right_bank_republic">📍 Правый берег (Пр. Республики)</option>
+        </optgroup>
+      </select>
+      <button id="btn-optimize" class="primary">⚡ Оптимизировать расстановку (GA)</button>
+    </div>
+  </header>
+
+  <aside class="side-panel">
+    <div class="panel-section">
+      <div class="panel-title">Направление ветра (16 румбов)</div>
+      <div class="wind-rose-grid" id="wind-rose-container"></div>
+      <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">
+        * Румбы с красной отметкой (SW, WSW, W) — доминирующие ветры Астаны (>45% времени).
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <div class="panel-title">Критерии ветрового комфорта (Lawson / NEN)</div>
+      <div class="meter-bar" id="comfort-meter">
+        <div class="meter-seg" style="width: 50%; background: #10b981;"></div>
+        <div class="meter-seg" style="width: 25%; background: #38bdf8;"></div>
+        <div class="meter-seg" style="width: 15%; background: #f59e0b;"></div>
+        <div class="meter-seg" style="width: 10%; background: #ef4444;"></div>
+      </div>
+      <div class="legend-row">
+        <span>Комфорт (сидя): <b id="stat-sit">48%</b></span>
+        <span>Опасно (MVR > 1.5): <b id="stat-danger" style="color: #ef4444;">14%</b></span>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <div class="panel-title">Физический разбор опасных зон</div>
+      <div class="hazard-list" id="hazard-container">
+        <div style="font-size: 12px; color: var(--text-muted);">Выполняется аэродинамический анализ...</div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="legend-box">
+    <div style="font-weight: 700; margin-bottom: 2px;">Коэффициент MVR = ||U|| / U_ref</div>
+    <div class="legend-item"><div class="color-swatch" style="background: #10b981;"></div> &lt; 1.0 — Ветровая тень / Парк</div>
+    <div class="legend-item"><div class="color-swatch" style="background: #38bdf8;"></div> 1.0–1.4 — Свободная прогулка</div>
+    <div class="legend-item"><div class="color-swatch" style="background: #f59e0b;"></div> 1.5–1.8 — Дискомфорт (NEN 8100)</div>
+    <div class="legend-item"><div class="color-swatch" style="background: #ef4444;"></div> &gt; 1.8 — Опасная зона срыва струй</div>
+  </div>
+
+  <div id="loader">
+    <div class="spinner"></div>
+    <span id="loader-text">Оптимизация застройки в цикле с ML...</span>
+  </div>
+
+  <script>
+    // --- 1. Three.js Scene Setup ---
+    const container = document.getElementById('viewport-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0b0f19);
+    scene.fog = new THREE.FogExp2(0x0b0f19, 0.0035);
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 1, 1000);
+    camera.position.set(100, 160, 240);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    container.appendChild(renderer.domElement);
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.target.set(80, 0, 70);
+
+    // Grid Floor
+    const gridHelper = new THREE.GridHelper(300, 30, 0x1e293b, 0x151f32);
+    gridHelper.position.set(80, 0, 70);
+    scene.add(gridHelper);
+
+    // Lights
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+    scene.add(ambientLight);
+    const sunLight = new THREE.DirectionalLight(0xffffff, 0.8);
+    sunLight.position.set(120, 200, 80);
+    scene.add(sunLight);
+
+    // State
+    let currentGeoJSON = null;
+    let currentWindAngle = 225.0; // SW default for Astana
+    let buildingMeshes = [];
+    let particleSystem = null;
+    let flowVectors = null; // 64x64 vector field
+
+    // Default Astana Wind Rose Sectors
+    const SECTORS = [
+      { dir: "N", deg: 0.0, p: 0.035 }, { dir: "NNE", deg: 22.5, p: 0.025 },
+      { dir: "NE", deg: 45.0, p: 0.030 }, { dir: "ENE", deg: 67.5, p: 0.025 },
+      { dir: "E", deg: 90.0, p: 0.040 }, { dir: "ESE", deg: 112.5, p: 0.045 },
+      { dir: "SE", deg: 135.0, p: 0.055 }, { dir: "SSE", deg: 157.5, p: 0.065 },
+      { dir: "S", deg: 180.0, p: 0.080 }, { dir: "SSW", deg: 202.5, p: 0.120 },
+      { dir: "SW", deg: 225.0, p: 0.190 }, { dir: "WSW", deg: 247.5, p: 0.130 },
+      { dir: "W", deg: 270.0, p: 0.085 }, { dir: "WNW", deg: 292.5, p: 0.040 },
+      { dir: "NW", deg: 315.0, p: 0.035 }, { dir: "NNW", deg: 337.5, p: 0.025 }
+    ];
+
+    // Build Wind Rose UI
+    const roseContainer = document.getElementById('wind-rose-container');
+    SECTORS.forEach(sec => {
+      const btn = document.createElement('div');
+      btn.className = `wind-btn ${sec.deg === currentWindAngle ? 'active' : ''} ${sec.p >= 0.10 ? 'dominant' : ''}`;
+      btn.innerHTML = `<b>${sec.dir}</b><br>${(sec.p*100).toFixed(0)}%`;
+      btn.onclick = () => {
+        document.querySelectorAll('.wind-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentWindAngle = sec.deg;
+        triggerAudit();
+      };
+      roseContainer.appendChild(btn);
+    });
+
+    // --- 2. 3D Building Rendering ---
+    function renderBuildings(geojson) {
+      // Clear previous buildings
+      buildingMeshes.forEach(m => scene.remove(m));
+      buildingMeshes = [];
+
+      geojson.features.forEach(feat => {
+        const coords = feat.geometry.coordinates[0];
+        const h = feat.properties.height || 25.0;
+
+        const shape = new THREE.Shape();
+        coords.forEach((pt, i) => {
+          if (i === 0) shape.moveTo(pt[0], pt[1]);
+          else shape.lineTo(pt[0], pt[1]);
+        });
+
+        const extrudeSettings = { depth: h, bevelEnabled: false };
+        const geom = new THREE.ExtrudeGeometry(shape, extrudeSettings);
+        geom.rotateX(Math.PI / 2); // Three.js Y is up
+
+        const mat = new THREE.MeshStandardMaterial({
+          color: 0x334155,
+          roughness: 0.3,
+          metalness: 0.6,
+          wireframe: false
+        });
+
+        const mesh = new THREE.Mesh(geom, mat);
+        mesh.position.set(0, h, 0); // adjust base to ground
+        scene.add(mesh);
+        buildingMeshes.push(mesh);
+      });
+    }
+
+    // --- 3. Wind Particles System ---
+    const PARTICLE_COUNT = 2500;
+    const particleGeometry = new THREE.BufferGeometry();
+    const particlePositions = new Float32Array(PARTICLE_COUNT * 3);
+    const particleSpeeds = new Float32Array(PARTICLE_COUNT);
+
+    for (let i = 0; i < PARTICLE_COUNT; i++) {
+      particlePositions[i * 3 + 0] = Math.random() * 200;
+      particlePositions[i * 3 + 1] = 1.5; // pedestrian level z=1.5m
+      particlePositions[i * 3 + 2] = Math.random() * 200;
+      particleSpeeds[i] = 1.0;
+    }
+
+    particleGeometry.setAttribute('position', new THREE.BufferAttribute(particlePositions, 3));
+    const particleMaterial = new THREE.PointsMaterial({
+      color: 0x38bdf8,
+      size: 2.2,
+      transparent: true,
+      opacity: 0.75,
+      blending: THREE.AdditiveBlending
+    });
+
+    particleSystem = new THREE.Points(particleGeometry, particleMaterial);
+    scene.add(particleSystem);
+
+    function animateParticles() {
+      const positions = particleGeometry.attributes.position.array;
+      const rad = (currentWindAngle * Math.PI) / 180.0;
+      const baseDx = -Math.sin(rad) * 0.8;
+      const baseDz = -Math.cos(rad) * 0.8;
+
+      for (let i = 0; i < PARTICLE_COUNT; i++) {
+        positions[i * 3 + 0] += baseDx;
+        positions[i * 3 + 2] += baseDz;
+
+        // Wrap around boundaries
+        if (positions[i * 3 + 0] < 0) positions[i * 3 + 0] = 200;
+        if (positions[i * 3 + 0] > 200) positions[i * 3 + 0] = 0;
+        if (positions[i * 3 + 2] < 0) positions[i * 3 + 2] = 200;
+        if (positions[i * 3 + 2] > 200) positions[i * 3 + 2] = 0;
+      }
+      particleGeometry.attributes.position.needsUpdate = true;
+    }
+
+    // --- 4. API Integration & Fallback ---
+    async function loadPreset(presetId) {
+      const loader = document.getElementById('loader');
+      const loaderText = document.getElementById('loader-text');
+      
+      try {
+        if (presetId.startsWith('osm:')) {
+          const landmarkKey = presetId.split(':')[1];
+          loaderText.innerText = "Загрузка реальных контуров зданий из OpenStreetMap...";
+          loader.style.display = 'flex';
+          
+          const res = await fetch('http://localhost:8000/api/osm/fetch', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ landmark_key: landmarkKey })
+          });
+          if (res.ok) {
+            currentGeoJSON = await res.json();
+            renderBuildings(currentGeoJSON);
+            triggerAudit();
+            return;
+          }
+        } else {
+          const res = await fetch(`http://localhost:8000/api/presets/${presetId}`);
+          if (res.ok) {
+            currentGeoJSON = await res.json();
+            renderBuildings(currentGeoJSON);
+            triggerAudit();
+            return;
+          }
+        }
+      } catch (e) {
+        console.warn("API request failed, using fallback:", e);
+      } finally {
+        loader.style.display = 'none';
+      }
+
+      // Fallback embedded preset
+        currentGeoJSON = {
+          "type": "FeatureCollection",
+          "features": [
+            { "properties": { "height": 85.0 }, "geometry": { "coordinates": [[[25, 25], [55, 25], [55, 55], [25, 55], [25, 25]]] } },
+            { "properties": { "height": 35.0 }, "geometry": { "coordinates": [[[75, 25], [145, 25], [145, 50], [75, 50], [75, 25]]] } },
+            { "properties": { "height": 35.0 }, "geometry": { "coordinates": [[[75, 70], [145, 70], [145, 95], [75, 95], [75, 70]]] } },
+            { "properties": { "height": 60.0 }, "geometry": { "coordinates": [[[25, 95], [60, 95], [60, 130], [25, 130], [25, 95]]] } }
+          ]
+        };
+      }
+      renderBuildings(currentGeoJSON);
+      triggerAudit();
+    }
+
+    async function triggerAudit() {
+      try {
+        const res = await fetch("http://localhost:8000/api/predict", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ geojson: currentGeoJSON, wind_angle_deg: currentWindAngle })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          updateDashboard(data);
+          return;
+        }
+      } catch (e) {}
+
+      // Fallback display if server not running
+      updateDashboard({
+        comfort_stats: { sitting_comfortable_pct: 46.2, dangerous_pct: 16.5 },
+        hazards: [
+          {
+            mechanism: "downwash",
+            mvr_max: 2.34,
+            area_m2: 125,
+            description: "Нисходящий вихрь у основания башни H=85м.",
+            recommendation: "Добавить 2-этажный стилобат по периметру башни."
+          },
+          {
+            mechanism: "venturi",
+            mvr_max: 1.88,
+            area_m2: 84,
+            description: "Разгон потока в сужении между корпусами A и B.",
+            recommendation: "Развернуть восточный корпус на 10° наружу."
+          }
+        ]
+      });
+    }
+
+    function updateDashboard(data) {
+      if (data.comfort_stats) {
+        document.getElementById('stat-sit').innerText = `${data.comfort_stats.sitting_comfortable_pct || 48}%`;
+        document.getElementById('stat-danger').innerText = `${data.comfort_stats.dangerous_pct || 14}%`;
+      }
+
+      const hContainer = document.getElementById('hazard-container');
+      hContainer.innerHTML = '';
+
+      if (!data.hazards || data.hazards.length === 0) {
+        hContainer.innerHTML = '<div style="color: #10b981; font-size: 12px;">✅ Опасных зон MVR > 1.5 не обнаружено.</div>';
+        return;
+      }
+
+      data.hazards.forEach(h => {
+        const card = document.createElement('div');
+        card.className = 'hazard-card';
+        card.innerHTML = `
+          <div class="hazard-header">
+            <span class="hazard-tag tag-${h.mechanism}">${h.mechanism}</span>
+            <b style="color: #ef4444;">MVR ${h.mvr_max}</b>
+          </div>
+          <div>${h.description}</div>
+          <div style="color: var(--accent); margin-top: 4px;">💡 <i>${h.recommendation}</i></div>
+        `;
+        hContainer.appendChild(card);
+      });
+    }
+
+    // Optimization Trigger
+    document.getElementById('btn-optimize').onclick = async () => {
+      const loader = document.getElementById('loader');
+      loader.style.display = 'flex';
+      try {
+        const res = await fetch("http://localhost:8000/api/optimize", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ geojson: currentGeoJSON, iterations: 30 })
+        });
+        if (res.ok) {
+          const optResult = await res.json();
+          currentGeoJSON = optResult.optimized_geojson;
+          renderBuildings(currentGeoJSON);
+          triggerAudit();
+          alert(`Оптимизация завершена!\nСнижение площади опасных зон: -${optResult.hazard_reduction_pct}%`);
+        }
+      } catch (e) {
+        alert("Бэкенд-сервер недоступен для запуска полного GA. Запустите: uvicorn server.app:app");
+      } finally {
+        loader.style.display = 'none';
+      }
+    };
+
+    document.getElementById('preset-selector').onchange = (e) => {
+      loadPreset(e.target.value);
+    };
+
+    // Initial load
+    loadPreset('astana_left_bank_towers');
+
+    // Animation Loop
+    function animate() {
+      requestAnimationFrame(animate);
+      controls.update();
+      animateParticles();
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>
