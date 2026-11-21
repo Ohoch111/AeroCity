@@ -1,0 +1,60 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    format      ascii;
+    class       volScalarField;
+    location    "0";
+    object      omega;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+dimensions      [0 0 -1 0 0 0 0];
+
+internalField   uniform 1.25;
+
+boundaryField
+{
+    inlet
+    {
+        type            atmBoundaryLayerInletOmega;
+        Uref            5.0;
+        Zref            60.0;
+        z0              uniform 0.05;
+        zGround         uniform 0.0;
+        value           uniform 1.25;
+    }
+
+    outlet
+    {
+        type            inletOutlet;
+        inletValue      uniform 1.25;
+        value           uniform 1.25;
+    }
+
+    ground
+    {
+        type            omegaWallFunction;
+        value           uniform 1.25;
+    }
+
+    buildings
+    {
+        type            omegaWallFunction;
+        value           uniform 1.25;
+    }
+
+    top
+    {
+        type            slip;
+    }
+
+    sides
+    {
+        type            slip;
+    }
+}
+
+// ************************************************************************* //

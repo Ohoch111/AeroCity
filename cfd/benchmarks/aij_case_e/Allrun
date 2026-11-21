@@ -1,0 +1,29 @@
+#!/bin/sh
+cd "${0%/*}" || exit 1
+
+echo "=== AeroCity-Astana: Running OpenFOAM AIJ Case E Benchmark ==="
+
+# 1. Generate background block mesh
+echo "Running blockMesh..."
+blockMesh > log.blockMesh 2>&1
+
+# 2. Extract surface features and refine building geometries
+if [ -f "constant/triSurface/buildings.stl" ]; then
+    echo "Running surfaceFeatureExtract and snappyHexMesh..."
+    surfaceFeatureExtract > log.surfaceFeatureExtract 2>&1
+    snappyHexMesh -overwrite > log.snappyHexMesh 2>&1
+fi
+
+# 3. Check mesh quality
+echo "Checking mesh..."
+checkMesh > log.checkMesh 2>&1
+
+# 4. Run steady-state RANS solver (k-omega SST)
+echo "Running simpleFoam solver..."
+simpleFoam > log.simpleFoam 2>&1
+
+# 5. Extract pedestrian velocity plane (z = 2.0m)
+echo "Post-processing pedestrian wind surface..."
+postProcess -func pedestrianSample -latestTime > log.sample 2>&1
+
+echo "OpenFOAM simulation complete. Logs written to log.simpleFoam"
