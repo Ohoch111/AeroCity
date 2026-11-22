@@ -15,11 +15,22 @@ export class FluidSolver {
   public solid: Uint8Array; // 0 = air, 1 = solid obstacle, 2 = porous trees
 
   // Particles for flow visualization
-  private particles: { x: number; y: number; life: number; maxLife: number; speed: number }[] = [];
-  private maxParticles = 2200;
+  private particles: {
+    x: number;
+    y: number;
+    prevX: number;
+    prevY: number;
+    trail: { x: number; y: number }[];
+    life: number;
+    maxLife: number;
+    speed: number;
+  }[] = [];
+  private maxParticles = 3200;
 
-  // Cached color maps
+  // Cached color maps & offscreen canvas for high-quality GPU smoothing
   private colorMapImageData: ImageData | null = null;
+  private offscreenCanvas: HTMLCanvasElement | null = null;
+  private offscreenCtx: CanvasRenderingContext2D | null = null;
 
   constructor(width = 128, height = 128) {
     this.width = width;
@@ -57,9 +68,14 @@ export class FluidSolver {
   private initParticles(): void {
     this.particles = [];
     for (let i = 0; i < this.maxParticles; i++) {
+      const x = Math.random() * this.width;
+      const y = Math.random() * this.height;
       this.particles.push({
-        x: Math.random() * this.width,
-        y: Math.random() * this.height,
+        x,
+        y,
+        prevX: x,
+        prevY: y,
+        trail: [],
         life: Math.random() * 100,
         maxLife: 60 + Math.random() * 120,
         speed: 0,
@@ -385,17 +401,31 @@ export class FluidSolver {
       const vy = this.sampleVelocity(x, y, this.v);
       p.speed = Math.hypot(vx, vy);
 
-      p.x += vx * 0.45;
-      p.y += vy * 0.45;
+      p.prevX = p.x;
+      p.prevY = p.y;
+      // Store trail point every frame for visual trail history
+      if (!p.trail) p.trail = [];
+      p.trail.push({ x: p.x, y: p.y });
+      if (p.trail.length > 5) p.trail.shift();
+
+      // Ensure stable advection speed even at high velocities (16-30 m/s)
+      const stepFactor = Math.min(0.36, 4.5 / Math.max(1, p.speed));
+      p.x += vx * stepFactor;
+      p.y += vy * stepFactor;
     }
   }
 
-  private respawnParticle(p: { x: number; y: number; life: number; maxLife: number; speed: number }, targetU: number, targetV: number): void {
+  private respawnParticle(
+    p: { x: number; y: number; prevX: number; prevY: number; trail?: { x: number; y: number }[]; life: number; maxLife: number; speed: number },
+    targetU: number,
+    targetV: number
+  ): void {
     p.life = 0;
-    p.maxLife = 50 + Math.random() * 100;
+    p.maxLife = 60 + Math.random() * 120;
+    p.trail = [];
 
-    // Spawn randomly on canvas or weighted towards upwind borders
-    if (Math.random() < 0.6) {
+    // Spawn heavily along windward boundaries to maintain dense visual flow at high speeds
+    if (Math.random() < 0.78) {
       if (Math.abs(targetU) > Math.abs(targetV)) {
         p.x = targetU > 0 ? 1 : this.width - 2;
         p.y = Math.random() * this.height;
@@ -407,6 +437,9 @@ export class FluidSolver {
       p.x = Math.random() * this.width;
       p.y = Math.random() * this.height;
     }
+    p.prevX = p.x;
+    p.prevY = p.y;
+    p.speed = 0;
   }
 
   public sampleVelocity(x: number, y: number, field: Float32Array): number {
@@ -472,6 +505,12 @@ export class FluidSolver {
     if (!this.colorMapImageData || this.colorMapImageData.width !== w || this.colorMapImageData.height !== h) {
       this.colorMapImageData = ctx.createImageData(w, h);
     }
+    if (!this.offscreenCanvas || this.offscreenCanvas.width !== w || this.offscreenCanvas.height !== h) {
+      this.offscreenCanvas = document.createElement('canvas');
+      this.offscreenCanvas.width = w;
+      this.offscreenCanvas.height = h;
+      this.offscreenCtx = this.offscreenCanvas.getContext('2d');
+    }
 
     const data = this.colorMapImageData.data;
     const mode = config.displayMode;
@@ -481,142 +520,224 @@ export class FluidSolver {
         const i = this.IX(x, y);
         const pIdx = i * 4;
 
-        // Inside buildings or trees, leave completely transparent
-        if (this.solid[i] === 1 || this.solid[i] === 2) {
-          data[pIdx] = 0;
-          data[pIdx + 1] = 0;
-          data[pIdx + 2] = 0;
-          data[pIdx + 3] = 0;
-          continue;
-        }
-
         const speed = Math.hypot(this.u[i], this.v[i]);
-
-        if (mode === 'comfort') {
-          // Lawson Pedestrian Comfort criteria (tasteful semi-transparent zones)
-          if (speed < 4) {
-            // Calm (< 4 m/s) - Sitting / Cafe (Soft Emerald)
-            data[pIdx] = 34;
-            data[pIdx + 1] = 197;
-            data[pIdx + 2] = 94;
-            data[pIdx + 3] = 90;
-          } else if (speed < 8) {
-            // Pleasant (4-8 m/s) - Strolling (Soft Cyan)
-            data[pIdx] = 56;
-            data[pIdx + 1] = 189;
-            data[pIdx + 2] = 248;
-            data[pIdx + 3] = 60;
-          } else if (speed < 12) {
-            // Breezy (8-12 m/s) - Noticeable wind (Subtle Amber)
-            data[pIdx] = 245;
-            data[pIdx + 1] = 158;
-            data[pIdx + 2] = 11;
-            data[pIdx + 3] = 90;
-          } else {
-            // Dangerous Venturi Tunnel (> 12 m/s) - Vivid Warning Coral Red
-            data[pIdx] = 239;
-            data[pIdx + 1] = 68;
-            data[pIdx + 2] = 68;
-            data[pIdx + 3] = 150;
-          }
-        } else if (mode === 'pressure') {
-          // Pressure field (-P = blue, +P = red)
-          const pVal = this.p[i] * 12;
-          const normP = Math.max(-1, Math.min(1, pVal));
-          if (normP > 0) {
-            data[pIdx] = 239;
-            data[pIdx + 1] = 68;
-            data[pIdx + 2] = 68;
-            data[pIdx + 3] = Math.floor(Math.min(180, normP * 200));
-          } else {
-            data[pIdx] = 56;
-            data[pIdx + 1] = 189;
-            data[pIdx + 2] = 248;
-            data[pIdx + 3] = Math.floor(Math.min(180, -normP * 200));
-          }
-        } else {
-          // Clean Architectural Aerodynamic Heatmap:
-          // Ambient open air is subtle and translucent; courtyards glow calm green;
-          // narrow venturi tunnels glow intense warning amber/coral!
-          if (speed < 4) {
-            // Calm courtyard wake zone (Soft Emerald green)
-            data[pIdx] = 34;
-            data[pIdx + 1] = 197;
-            data[pIdx + 2] = 94;
-            data[pIdx + 3] = 75;
-          } else if (speed < 9) {
-            // Mild breeze (Soft Cyan)
-            data[pIdx] = 14;
-            data[pIdx + 1] = 165;
-            data[pIdx + 2] = 233;
-            data[pIdx + 3] = 45;
-          } else if (speed < 15) {
-            // Ambient степной ветер (Subtle deep ocean teal, NOT blinding yellow!)
-            data[pIdx] = 6;
-            data[pIdx + 1] = 95;
-            data[pIdx + 2] = 155;
-            data[pIdx + 3] = 30;
-          } else if (speed < 20) {
-            // Ускорение в узких коридорах (Warm Amber warning)
-            data[pIdx] = 245;
-            data[pIdx + 1] = 158;
-            data[pIdx + 2] = 11;
-            data[pIdx + 3] = 110;
-          } else {
-            // Опасный ветровой тоннель (Vivid Coral Red)
-            data[pIdx] = 239;
-            data[pIdx + 1] = 68;
-            data[pIdx + 2] = 68;
-            data[pIdx + 3] = 160;
-          }
-        }
+        const [r, g, b, a] = this.getSmoothAerodynamicColor(speed, config.windSpeed, mode);
+        data[pIdx] = r;
+        data[pIdx + 1] = g;
+        data[pIdx + 2] = b;
+        data[pIdx + 3] = a;
       }
     }
 
-    // Render offscreen image buffer scaled to destination canvas
-    createImageBitmap(this.colorMapImageData).then(bmp => {
-      ctx.drawImage(bmp, 0, 0, canvasWidth, canvasHeight);
+    // High-quality GPU bicubic smoothing
+    if (this.offscreenCtx && this.offscreenCanvas) {
+      this.offscreenCtx.putImageData(this.colorMapImageData, 0, 0);
+      ctx.save();
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(this.offscreenCanvas, 0, 0, canvasWidth, canvasHeight);
+      ctx.restore();
+    }
 
-      // 3. Render Streamlines / Animated Flow Particles
-      if (config.showParticles) {
-        const scaleX = canvasWidth / w;
-        const scaleY = canvasHeight / h;
+    // 3. Render Streamlines / Animated Flow Particles with Sleek Motion Trails
+    if (config.showParticles) {
+      const scaleX = canvasWidth / w;
+      const scaleY = canvasHeight / h;
+      const maxWrapDist = canvasWidth * 0.35;
 
-        for (const pt of this.particles) {
-          const alpha = Math.sin((pt.life / pt.maxLife) * Math.PI) * 0.85;
-          if (alpha <= 0.05) continue;
+      for (const pt of this.particles) {
+        const alpha = Math.sin((pt.life / pt.maxLife) * Math.PI) * 0.95;
+        if (alpha <= 0.04) continue;
 
-          // Sleek glowing particles with velocity-dependent color
-          const isHighSpeed = pt.speed > 16;
-          ctx.fillStyle = isHighSpeed
-            ? `rgba(251, 146, 60, ${alpha.toFixed(2)})`
-            : `rgba(224, 242, 254, ${alpha.toFixed(2)})`;
+        const speedRatio = pt.speed / Math.max(1, config.windSpeed);
 
-          const pSize = isHighSpeed ? 2.5 : 2.0;
-          ctx.fillRect(pt.x * scaleX, pt.y * scaleY, pSize, pSize);
+        // Pure aerodynamic wind tunnel white smoke (no rainbow green/orange dots!)
+        const r = 255;
+        const g = 255;
+        const b = 255;
+        const lineWidth = speedRatio > 1.2 ? 2.4 : speedRatio < 0.4 ? 1.4 : 1.9;
+
+        // --- Draw trail from history ---
+        const trail = (pt as any).trail as { x: number; y: number }[] | undefined;
+        if (trail && trail.length >= 2) {
+          for (let ti = 1; ti < trail.length; ti++) {
+            const t = ti / trail.length; // 0 at tail, 1 at head
+            const a = alpha * t * 0.85;
+            const x1 = trail[ti - 1].x * scaleX;
+            const y1 = trail[ti - 1].y * scaleY;
+            const x2 = trail[ti].x * scaleX;
+            const y2 = trail[ti].y * scaleY;
+
+            // Only skip genuine boundary wrap teleports
+            if (Math.abs(x2 - x1) > maxWrapDist || Math.abs(y2 - y1) > maxWrapDist) continue;
+
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.strokeStyle = `rgba(${r},${g},${b},${a.toFixed(2)})`;
+            ctx.lineWidth = Math.max(1.0, lineWidth * t);
+            ctx.lineCap = 'round';
+            ctx.stroke();
+          }
         }
+
+        // --- Draw current segment (prev pos → current pos) ---
+        const x1 = pt.prevX * scaleX;
+        const y1 = pt.prevY * scaleY;
+        const x2 = pt.x * scaleX;
+        const y2 = pt.y * scaleY;
+
+        if (Math.abs(x2 - x1) <= maxWrapDist && Math.abs(y2 - y1) <= maxWrapDist) {
+          // Main current streak
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.strokeStyle = `rgba(${r},${g},${b},${Math.min(1, alpha * 1.05).toFixed(2)})`;
+          ctx.lineWidth = lineWidth;
+          ctx.lineCap = 'round';
+          ctx.stroke();
+
+          // Luminous glow aura for fast particles (16+ m/s)
+          if (speedRatio > 0.85) {
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.strokeStyle = `rgba(${r},${g},${b},${(alpha * 0.35).toFixed(2)})`;
+            ctx.lineWidth = lineWidth * 3.2;
+            ctx.lineCap = 'round';
+            ctx.stroke();
+          }
+        }
+
+        // Bright glowing particle head
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, alpha * 1.2);
+        ctx.fillStyle = `rgb(${r},${g},${b})`;
+        ctx.shadowBlur = speedRatio > 0.9 ? 8 : 4;
+        ctx.shadowColor = `rgba(${r},${g},${b}, 0.95)`;
+        ctx.beginPath();
+        ctx.arc(x2, y2, lineWidth * 0.85, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
       }
+    }
 
-      // 4. Draw Architectural 2D Scale Bar in bottom-left
-      ctx.strokeStyle = '#94a3b8';
-      ctx.lineWidth = 2;
-      const barX = 20;
-      const barY = canvasHeight - 20;
-      const barLen = minorStep * 2; // ~50m
-      ctx.beginPath();
-      ctx.moveTo(barX, barY);
-      ctx.lineTo(barX + barLen, barY);
-      ctx.moveTo(barX, barY - 4);
-      ctx.lineTo(barX, barY + 4);
-      ctx.moveTo(barX + barLen, barY - 4);
-      ctx.lineTo(barX + barLen, barY + 4);
-      ctx.stroke();
+    // 4. Draw Architectural 2D Scale Bar in bottom-left
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 2;
+    const barX = 20;
+    const barY = canvasHeight - 20;
+    const barLen = minorStep * 2; // ~50m
+    ctx.beginPath();
+    ctx.moveTo(barX, barY);
+    ctx.lineTo(barX + barLen, barY);
+    ctx.moveTo(barX, barY - 4);
+    ctx.lineTo(barX, barY + 4);
+    ctx.moveTo(barX + barLen, barY - 4);
+    ctx.lineTo(barX + barLen, barY + 4);
+    ctx.stroke();
 
-      ctx.font = '10px monospace';
-      ctx.fillStyle = '#94a3b8';
-      ctx.textAlign = 'left';
-      ctx.fillText('50 м', barX + barLen + 8, barY + 3);
-    });
+    ctx.font = '10px monospace';
+    ctx.fillStyle = '#94a3b8';
+    ctx.textAlign = 'left';
+    ctx.fillText('50 м', barX + barLen + 8, barY + 3);
+  }
+
+  /**
+   * Continuous smooth color interpolation for fluid velocity visualization
+   */
+  private getSmoothAerodynamicColor(
+    speed: number,
+    inflowSpeed: number,
+    mode: string
+  ): [number, number, number, number] {
+    if (mode === 'comfort') {
+      // Smooth continuous Lawson pedestrian comfort criteria
+      if (speed <= 4) {
+        // Calm (< 4 m/s) - Courtyard sitting zone: Soft glowing Emerald
+        const t = Math.max(0, speed / 4);
+        return [
+          Math.round(22 + 12 * t),
+          Math.round(185 + 12 * t),
+          Math.round(85 + 9 * t),
+          Math.round(75 - 15 * t),
+        ];
+      } else if (speed <= 8) {
+        // Pleasant (4-8 m/s) - Strolling: Emerald -> Soft Cyan
+        const t = (speed - 4) / 4;
+        return [
+          Math.round(34 + (56 - 34) * t),
+          Math.round(197 + (189 - 197) * t),
+          Math.round(94 + (248 - 94) * t),
+          Math.round(60 + (45 - 60) * t),
+        ];
+      } else if (speed <= 13) {
+        // Breezy (8-13 m/s) - Noticeable wind: Cyan -> Warm Amber
+        const t = (speed - 8) / 5;
+        return [
+          Math.round(56 + (245 - 56) * t),
+          Math.round(189 + (158 - 189) * t),
+          Math.round(248 + (11 - 248) * t),
+          Math.round(45 + (85 - 45) * t),
+        ];
+      } else {
+        // Dangerous Venturi gusts (> 13 m/s): Amber -> Vivid Coral Red
+        const t = Math.min(1, (speed - 13) / 7);
+        return [
+          Math.round(245 + (239 - 245) * t),
+          Math.round(158 + (68 - 158) * t),
+          Math.round(11 + (68 - 11) * t),
+          Math.round(85 + (160 - 85) * t),
+        ];
+      }
+    } else {
+      // Clean Architectural Aerodynamic Heatmap
+      // Normalized to ambient wind speed so open air is ALWAYS translucent deep ocean blue!
+      const base = Math.max(5, inflowSpeed);
+      const r = speed / base;
+
+      if (r <= 0.35) {
+        // Calm courtyards / leeward wake (< 0.35 v_wind) - Soft Emerald Green
+        const t = Math.max(0, r / 0.35);
+        return [34, 197, 94, Math.round(75 - 20 * t)];
+      } else if (r <= 0.75) {
+        // Sheltered wake transition - Emerald -> Cyan/Teal
+        const t = (r - 0.35) / 0.4;
+        return [
+          Math.round(34 + (14 - 34) * t),
+          Math.round(197 + (165 - 197) * t),
+          Math.round(94 + (233 - 94) * t),
+          Math.round(55 + (35 - 55) * t),
+        ];
+      } else if (r <= 1.15) {
+        // Open ambient wind (r ≈ 1.0) - Elegant Translucent Ocean Blue (NEVER ugly brown!)
+        const t = (r - 0.75) / 0.4;
+        return [
+          Math.round(14 + (6 - 14) * t),
+          Math.round(165 + (95 - 165) * t),
+          Math.round(233 + (155 - 233) * t),
+          Math.round(35 + (25 - 35) * t),
+        ];
+      } else if (r <= 1.45) {
+        // Accelerated corridor / wind funnel (r > 1.15) - Ocean Blue -> Warm Golden Amber
+        const t = (r - 1.15) / 0.3;
+        return [
+          Math.round(6 + (245 - 6) * t),
+          Math.round(95 + (158 - 95) * t),
+          Math.round(155 + (11 - 155) * t),
+          Math.round(25 + (100 - 25) * t),
+        ];
+      } else {
+        // Severe Venturi jet (r > 1.45) - Warm Amber -> Glowing Coral Red
+        const t = Math.min(1, (r - 1.45) / 0.55);
+        return [
+          Math.round(245 + (239 - 245) * t),
+          Math.round(158 + (68 - 158) * t),
+          Math.round(11 + (68 - 11) * t),
+          Math.round(100 + (165 - 100) * t),
+        ];
+      }
+    }
   }
 
   /**

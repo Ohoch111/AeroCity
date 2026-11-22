@@ -4,10 +4,9 @@ import { ShieldCheck, AlertTriangle, Gauge, ArrowUpRight, Award } from 'lucide-r
 
 interface MetricsPanelProps {
   metrics: WindMetrics | null;
-  onOpenOptimizer: () => void;
 }
 
-export const MetricsPanel: React.FC<MetricsPanelProps> = ({ metrics, onOpenOptimizer }) => {
+export const MetricsPanel: React.FC<MetricsPanelProps> = ({ metrics }) => {
   if (!metrics) {
     return (
       <div className="bg-slate-900/90 rounded-2xl border border-slate-800 p-4 animate-pulse text-xs text-slate-500">
@@ -141,25 +140,6 @@ export const MetricsPanel: React.FC<MetricsPanelProps> = ({ metrics, onOpenOptim
           </div>
         </div>
       </div>
-
-      {/* Warning Alert if high risk */}
-      {highRiskAreaPercentage > 15 && (
-        <div className="bg-rose-500/10 border border-rose-500/30 rounded-xl p-2.5 flex items-start gap-2.5">
-          <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
-          <div className="text-xs">
-            <span className="font-semibold text-rose-300 block">Выявлен эффект аэродинамической трубы!</span>
-            <p className="text-slate-300 text-[11px] mt-0.5 leading-relaxed">
-              В проходах между секциями скорость ветра превышает <strong>{maxVelocity} м/с</strong>. Рекомендуется запустить ИИ-Оптимизатор для установки ветрозащитных экранов и посадки деревьев.
-            </p>
-            <button
-              onClick={onOpenOptimizer}
-              className="mt-2 text-xs font-semibold text-rose-400 hover:text-rose-300 underline underline-offset-2 flex items-center gap-1"
-            >
-              Сгенерировать решение ИИ &rarr;
-            </button>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

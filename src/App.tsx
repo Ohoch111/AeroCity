@@ -4,17 +4,11 @@ import { WindControls } from './components/WindControls';
 import { SimulationCanvas } from './components/SimulationCanvas';
 import { MetricsPanel } from './components/MetricsPanel';
 import { ComplexBuilder } from './components/ComplexBuilder';
-import { PresetSelector } from './components/PresetSelector';
-import { AiOptimizerModal } from './components/AiOptimizerModal';
-import { SettingsModal } from './components/SettingsModal';
 import { ASTANA_PRESETS } from './data/astanaPresets';
-import { AstanaPreset, Building, ComplexPresetTemplate, OptimizationResult, SimulationConfig, WindMetrics } from './types';
-import { optimizeBuildingLayout } from './services/aiOptimizer';
-import { hasApiKey, analyzeWithGemini } from './services/geminiService';
+import { Building, ComplexPresetTemplate, SimulationConfig, WindMetrics } from './types';
 import { CheckCircle2, Info } from 'lucide-react';
 
 export const App: React.FC = () => {
-  const [activePreset, setActivePreset] = useState<AstanaPreset | null>(ASTANA_PRESETS[0]);
   const [buildings, setBuildings] = useState<Building[]>(ASTANA_PRESETS[0].buildings);
   const [selectedBuildingId, setSelectedBuildingId] = useState<string | null>(null);
 
@@ -29,17 +23,12 @@ export const App: React.FC = () => {
     showParticles: true,
     showStreamlines: true,
     showVectors: false,
-    particleCount: 2200,
+    particleCount: 3200,
     simulationSpeed: 1,
   });
 
   const [isPaused, setIsPaused] = useState(false);
   const [metrics, setMetrics] = useState<WindMetrics | null>(null);
-
-  // Optimizer & Settings State
-  const [isOptimizerOpen, setIsOptimizerOpen] = useState(false);
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [optimizationResult, setOptimizationResult] = useState<OptimizationResult | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const showToast = (msg: string) => {
@@ -52,22 +41,7 @@ export const App: React.FC = () => {
     setBuildings(newBuildings);
   }, []);
 
-  // Load an Astana preset (from quick presets strip)
-  const handleSelectPreset = (preset: AstanaPreset) => {
-    setActivePreset(preset);
-    setBuildings(preset.buildings);
-    setSelectedBuildingId(null);
-    setSimulationConfig(prev => ({
-      ...prev,
-      windSpeed: preset.defaultWind.speed,
-      windDirection: preset.defaultWind.direction,
-    }));
-    showToast(`Загружен комплекс: ${preset.name}`);
-  };
-
-  // Load a ComplexPresetTemplate from the builder palette
   const handleSelectComplexPreset = useCallback((template: ComplexPresetTemplate) => {
-    setActivePreset(null);
     setBuildings(template.buildings);
     setSelectedBuildingId(null);
     setSimulationConfig(prev => ({
@@ -78,56 +52,13 @@ export const App: React.FC = () => {
     showToast(`Шаблон «${template.nameRu}» загружен`);
   }, []);
 
-  // Run AI optimizer
-  const handleOpenOptimizer = async () => {
-    if (!metrics) return;
-    const baseResult = optimizeBuildingLayout(buildings, simulationConfig, metrics);
-    setOptimizationResult(baseResult);
-    setIsOptimizerOpen(true);
-
-    // If user has a Gemini API key configured, run live Gemini analysis
-    if (hasApiKey()) {
-      showToast('Генерация расширенного градостроительного аудита Gemini AI...');
-      const geminiData = await analyzeWithGemini(buildings, simulationConfig, metrics);
-      if (geminiData) {
-        setOptimizationResult(prev => {
-          if (!prev) return baseResult;
-          return {
-            ...prev,
-            title: 'Анализ Gemini AI: Ветрозащита ЖК Астаны',
-            summary: geminiData.summary || prev.summary,
-            suggestions:
-              geminiData.suggestions && geminiData.suggestions.length > 0
-                ? geminiData.suggestions
-                : prev.suggestions,
-          };
-        });
-        showToast('Аудит от Gemini 2.0 успешно загружен!');
-      }
-    }
-  };
-
-  const handleApplyOptimization = (result: OptimizationResult) => {
-    setBuildings(result.modifiedBuildings);
-    setSelectedBuildingId(null);
-    setIsOptimizerOpen(false);
-    showToast('ИИ-Оптимизация застройки успешно применена!');
-  };
-
-  const activeName =
-    activePreset?.name ||
-    (buildings.length > 0 ? 'Индивидуальный ЖК' : undefined);
-
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans selection:bg-sky-500 selection:text-white">
-      {/* Top Navbar — no tabs, just brand, comfort score, optimizer button */}
+      {/* Top Navbar */}
       <Navbar
-        activePresetName={activeName}
+        activePresetName="Индивидуальный ЖК"
         blockCount={buildings.length}
         comfortScore={metrics?.comfortScore ?? 65}
-        hasApiKey={hasApiKey()}
-        onOpenOptimizer={handleOpenOptimizer}
-        onOpenSettings={() => setIsSettingsOpen(true)}
       />
 
       {/* Toast Notification */}
@@ -140,18 +71,11 @@ export const App: React.FC = () => {
 
       {/* Main Container */}
       <main className="flex-1 max-w-screen-2xl w-full mx-auto p-4 sm:p-6 space-y-5 overflow-hidden">
-        {/* Quick Presets Strip */}
-        <PresetSelector
-          activePresetId={activePreset?.id}
-          onSelectPreset={handleSelectPreset}
-        />
-
-        {/* Primary 3-Column Layout:
+        {/* Primary 2-Column Layout:
             Left/Center (8 cols): ComplexBuilder (canvas + palette)
             Right (4 cols): WindControls + MetricsPanel
         */}
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-
           {/* ======= LEFT/CENTER: 2D ЖК Constructor + Live Navier-Stokes Canvas ======= */}
           <div className="xl:col-span-8 space-y-4">
             <ComplexBuilder
@@ -178,7 +102,7 @@ export const App: React.FC = () => {
                 <span className="font-semibold text-slate-200 block mb-0.5">
                   Как работает конструктор:
                 </span>
-                Перетащите блок из каталога на холст или нажмите «+ Добавить». Выберите любое здание, чтобы вращать, менять высоту и цвет. Navier-Stokes симуляция обновляется мгновенно при каждом изменении геометрии. Запустите «ИИ-Оптимизатор» для автоматического аудита ветровых тоннелей.
+                Перетаскивайте блоки зданий и секций из каталога ниже на холст. Выберите любое здание для изменения длины, ширины, этажности и угла поворота. Включите магнитную стыковку (🧲) для соединения корпусов стык-в-стык без зазоров. 2D Navier-Stokes симуляция ветра обновляется в реальном времени.
               </div>
             </div>
           </div>
@@ -196,30 +120,10 @@ export const App: React.FC = () => {
               }}
             />
 
-            <MetricsPanel
-              metrics={metrics}
-              onOpenOptimizer={handleOpenOptimizer}
-            />
+            <MetricsPanel metrics={metrics} />
           </div>
         </div>
       </main>
-
-      {/* AI Optimizer Modal */}
-      <AiOptimizerModal
-        isOpen={isOptimizerOpen}
-        onClose={() => setIsOptimizerOpen(false)}
-        optimizationResult={optimizationResult}
-        onApplyOptimization={handleApplyOptimization}
-      />
-
-      {/* API Key Settings Modal */}
-      <SettingsModal
-        isOpen={isSettingsOpen}
-        onClose={() => setIsSettingsOpen(false)}
-        onKeySaved={() => {
-          showToast(hasApiKey() ? 'API-ключ Gemini сохранен!' : 'API-ключ очищен');
-        }}
-      />
     </div>
   );
 };

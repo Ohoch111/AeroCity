@@ -12,6 +12,8 @@ interface SimulationCanvasProps {
   onAddBuildingAt?: (x: number, y: number) => void;
   onRemoveBuilding?: (id: string) => void;
   embedded?: boolean;
+  zoom?: number;
+  pan?: { x: number; y: number };
 }
 
 export const SimulationCanvas: React.FC<SimulationCanvasProps> = ({
@@ -23,6 +25,8 @@ export const SimulationCanvas: React.FC<SimulationCanvasProps> = ({
   onAddBuildingAt,
   onRemoveBuilding,
   embedded = false,
+  zoom = 1.0,
+  pan = { x: 0, y: 0 },
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const solverRef = useRef<FluidSolver | null>(null);
@@ -51,10 +55,28 @@ export const SimulationCanvas: React.FC<SimulationCanvasProps> = ({
     isTree: false,
   });
 
+  // Calculate buildings transformed by current camera zoom and pan so wind simulation fills full canvas
+  const transformedBuildings = React.useMemo(() => {
+    if (zoom === 1.0 && (!pan || (pan.x === 0 && pan.y === 0))) {
+      return buildings;
+    }
+    const container = canvasRef.current?.parentElement;
+    const w = container ? container.clientWidth : 650;
+    const h = container ? container.clientHeight : 650;
+
+    return buildings.map(b => ({
+      ...b,
+      points: b.points.map(p => ({
+        x: 0.5 + (p.x - 0.5) * zoom + (pan ? pan.x / w : 0),
+        y: 0.5 + (p.y - 0.5) * zoom + (pan ? pan.y / h : 0),
+      })),
+    }));
+  }, [buildings, zoom, pan]);
+
   // Initialize Fluid Solver
   useEffect(() => {
     const solver = new FluidSolver(config.gridWidth, config.gridHeight);
-    solver.updateObstacles(buildings);
+    solver.updateObstacles(transformedBuildings);
     solverRef.current = solver;
 
     return () => {
@@ -64,12 +86,12 @@ export const SimulationCanvas: React.FC<SimulationCanvasProps> = ({
     };
   }, []);
 
-  // Update obstacles when buildings change
+  // Update obstacles when buildings change or view transforms
   useEffect(() => {
     if (solverRef.current) {
-      solverRef.current.updateObstacles(buildings);
+      solverRef.current.updateObstacles(transformedBuildings);
     }
-  }, [buildings]);
+  }, [transformedBuildings]);
 
   // Main animation / simulation loop
   useEffect(() => {
@@ -88,7 +110,7 @@ export const SimulationCanvas: React.FC<SimulationCanvasProps> = ({
           solver.step(config, 0.22);
         }
 
-        solver.renderToCanvas(ctx, canvas.width, canvas.height, config, buildings);
+        solver.renderToCanvas(ctx, canvas.width, canvas.height, config, transformedBuildings);
 
         frameCount++;
         // Update aerodynamic metrics every 15 frames (~4 times per second)
@@ -108,7 +130,7 @@ export const SimulationCanvas: React.FC<SimulationCanvasProps> = ({
         cancelAnimationFrame(animFrameRef.current);
       }
     };
-  }, [config, isPaused, buildings]);
+  }, [config, isPaused, buildings, transformedBuildings]);
 
   // Handle canvas mouse move for probe
   const handleMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {

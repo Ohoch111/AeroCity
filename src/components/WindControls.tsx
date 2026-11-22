@@ -209,7 +209,7 @@ export const WindControls: React.FC<WindControlsProps> = ({
       {/* Visual Modes Switcher */}
       <div className="pt-2 border-t border-slate-800">
         <span className="text-xs text-slate-400 block mb-2 font-medium">Режим визуализации CFD:</span>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+        <div className="grid grid-cols-3 gap-2 text-xs">
           <button
             onClick={() => onChangeConfig({ displayMode: 'heatmap' })}
             className={`px-2.5 py-2 rounded-xl border flex items-center justify-center gap-1.5 font-medium transition-all ${
@@ -232,18 +232,6 @@ export const WindControls: React.FC<WindControlsProps> = ({
           >
             <ShieldAlert className="w-3.5 h-3.5" />
             Комфорт (Lawson)
-          </button>
-
-          <button
-            onClick={() => onChangeConfig({ displayMode: 'pressure' })}
-            className={`px-2.5 py-2 rounded-xl border flex items-center justify-center gap-1.5 font-medium transition-all ${
-              config.displayMode === 'pressure'
-                ? 'bg-purple-500/20 border-purple-400 text-purple-300 shadow-sm'
-                : 'bg-slate-950/60 border-slate-800 text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            <Layers className="w-3.5 h-3.5" />
-            Давление (P)
           </button>
 
           <button

@@ -5,18 +5,12 @@ interface NavbarProps {
   activePresetName?: string;
   blockCount?: number;
   comfortScore: number;
-  hasApiKey: boolean;
-  onOpenOptimizer: () => void;
-  onOpenSettings: () => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
   activePresetName,
   blockCount = 0,
   comfortScore,
-  hasApiKey,
-  onOpenOptimizer,
-  onOpenSettings,
 }) => {
   const getComfortStatus = (score: number) => {
     if (score >= 70) return { label: 'Комфортно (Класс A)', color: 'text-emerald-400', border: 'border-emerald-500/30' };
@@ -50,7 +44,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
 
         {/* Center Complex & Comfort Badge */}
-        <div className="hidden md:flex items-center gap-3 bg-slate-950/80 px-3.5 py-1.5 rounded-xl border border-slate-800 text-xs">
+        <div className="flex items-center gap-3 bg-slate-950/80 px-3.5 py-1.5 rounded-xl border border-slate-800 text-xs">
           <div className="flex items-center gap-1.5">
             <Building2 className="w-3.5 h-3.5 text-sky-400" />
             <span className="text-slate-400">Проект:</span>
@@ -72,34 +66,6 @@ export const Navbar: React.FC<NavbarProps> = ({
               ({status.label})
             </span>
           </div>
-        </div>
-
-        {/* Right Action Buttons */}
-        <div className="flex items-center gap-2.5">
-          {/* Settings / API Key Button */}
-          <button
-            onClick={onOpenSettings}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700/80 text-xs text-slate-300 hover:text-white transition-all shadow-sm"
-            title="Настройки API-ключа Google Gemini для ИИ-аудита"
-          >
-            <Key className="w-3.5 h-3.5 text-sky-400" />
-            <span className="hidden sm:inline">API Ключ</span>
-            <span
-              className={`w-2 h-2 rounded-full ${
-                hasApiKey ? 'bg-emerald-400 shadow-sm shadow-emerald-400/50' : 'bg-slate-500'
-              }`}
-              title={hasApiKey ? 'Gemini API подключен' : 'Ключ не введен'}
-            />
-          </button>
-
-          {/* AI Optimize Button */}
-          <button
-            onClick={onOpenOptimizer}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-sky-500 via-indigo-500 to-cyan-400 text-white font-semibold text-xs tracking-wide shadow-lg shadow-sky-500/20 hover:shadow-sky-500/40 hover:scale-[1.02] active:scale-[0.98] transition-all"
-          >
-            <Sparkles className="w-4 h-4 animate-pulse text-amber-200" />
-            <span>ИИ-Оптимизатор</span>
-          </button>
         </div>
       </div>
     </header>

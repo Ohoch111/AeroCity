@@ -154,9 +154,40 @@ export const ComplexBuilder: React.FC<ComplexBuilderProps> = ({
   // ZOOM & PAN ACTIONS
   // ==========================================
 
+  // Native non-passive wheel listener to strictly prevent browser window scrolling
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    const onNativeWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+
+      const rect = container.getBoundingClientRect();
+      const mouseX = e.clientX - rect.left;
+      const mouseY = e.clientY - rect.top;
+
+      const zoomFactor = e.deltaY < 0 ? 1.15 : 0.87;
+      setZoom(prevZoom => {
+        const nextZoom = Math.min(3.5, Math.max(0.5, Math.round(prevZoom * zoomFactor * 100) / 100));
+        setPan(prevPan => {
+          const newPanX = mouseX - (mouseX - prevPan.x) * (nextZoom / prevZoom);
+          const newPanY = mouseY - (mouseY - prevPan.y) * (nextZoom / prevZoom);
+          return { x: Math.round(newPanX), y: Math.round(newPanY) };
+        });
+        return nextZoom;
+      });
+    };
+
+    container.addEventListener('wheel', onNativeWheel, { passive: false });
+    return () => {
+      container.removeEventListener('wheel', onNativeWheel);
+    };
+  }, []);
+
   const handleZoomStep = (factor: number) => {
     setZoom(prev => {
-      const next = Math.min(3.5, Math.max(0.6, Math.round(prev * factor * 100) / 100));
+      const next = Math.min(3.5, Math.max(0.5, Math.round(prev * factor * 100) / 100));
       return next;
     });
   };
@@ -164,24 +195,6 @@ export const ComplexBuilder: React.FC<ComplexBuilderProps> = ({
   const handleResetView = () => {
     setZoom(1.0);
     setPan({ x: 0, y: 0 });
-  };
-
-  const handleWheel = (e: React.WheelEvent) => {
-    e.preventDefault();
-    if (!containerRef.current) return;
-    const rect = containerRef.current.getBoundingClientRect();
-    const mouseX = e.clientX - rect.left;
-    const mouseY = e.clientY - rect.top;
-
-    const zoomFactor = e.deltaY < 0 ? 1.15 : 0.87;
-    const newZoom = Math.min(3.5, Math.max(0.6, Math.round(zoom * zoomFactor * 100) / 100));
-
-    // Keep point under cursor invariant
-    const newPanX = mouseX - (mouseX - pan.x) * (newZoom / zoom);
-    const newPanY = mouseY - (mouseY - pan.y) * (newZoom / zoom);
-
-    setZoom(newZoom);
-    setPan({ x: Math.round(newPanX), y: Math.round(newPanY) });
   };
 
   // Start panning map background
@@ -222,8 +235,8 @@ export const ComplexBuilder: React.FC<ComplexBuilderProps> = ({
     if (!selectedBuilding || !selectedBBox || !containerRef.current) return;
 
     const rect = containerRef.current.getBoundingClientRect();
-    const centerPxX = rect.left + pan.x + selectedBBox.center.x * rect.width * zoom;
-    const centerPxY = rect.top + pan.y + selectedBBox.center.y * rect.height * zoom;
+    const centerPxX = rect.left + (0.5 + (selectedBBox.center.x - 0.5) * zoom) * rect.width + pan.x;
+    const centerPxY = rect.top + (0.5 + (selectedBBox.center.y - 0.5) * zoom) * rect.height + pan.y;
 
     const startAngleRad = Math.atan2(e.clientY - centerPxY, e.clientX - centerPxX);
 
@@ -292,8 +305,8 @@ export const ComplexBuilder: React.FC<ComplexBuilderProps> = ({
         const { centerX, centerY, startAngleRad, initialPoints, initialRotation, buildingId } =
           rotateStartRef.current;
 
-        const centerPxX = rect.left + pan.x + centerX * rect.width * zoom;
-        const centerPxY = rect.top + pan.y + centerY * rect.height * zoom;
+        const centerPxX = rect.left + (0.5 + (centerX - 0.5) * zoom) * rect.width + pan.x;
+        const centerPxY = rect.top + (0.5 + (centerY - 0.5) * zoom) * rect.height + pan.y;
 
         const currentAngleRad = Math.atan2(e.clientY - centerPxY, e.clientX - centerPxX);
         const deltaAngleDeg = Math.round(((currentAngleRad - startAngleRad) * 180) / Math.PI);
@@ -483,14 +496,10 @@ export const ComplexBuilder: React.FC<ComplexBuilderProps> = ({
     const template = BUILDING_BLOCK_CATALOG.find(t => t.id === templateId);
     if (template && containerRef.current) {
       const rect = containerRef.current.getBoundingClientRect();
-      const dropX = Math.min(
-        0.95,
-        Math.max(0.05, (e.clientX - rect.left - pan.x) / (rect.width * zoom))
-      );
-      const dropY = Math.min(
-        0.95,
-        Math.max(0.05, (e.clientY - rect.top - pan.y) / (rect.height * zoom))
-      );
+      const dropScreenX = (e.clientX - rect.left - pan.x) / rect.width;
+      const dropScreenY = (e.clientY - rect.top - pan.y) / rect.height;
+      const dropX = Math.min(0.95, Math.max(0.05, 0.5 + (dropScreenX - 0.5) / zoom));
+      const dropY = Math.min(0.95, Math.max(0.05, 0.5 + (dropScreenY - 0.5) / zoom));
 
       const newBuilding = instantiateBlock(template, { x: dropX, y: dropY });
       onUpdateBuildings([...buildings, newBuilding]);
@@ -510,25 +519,14 @@ export const ComplexBuilder: React.FC<ComplexBuilderProps> = ({
   return (
     <div className={`flex flex-col gap-4 ${className}`}>
       {/* ==========================================
-          TOP BAR: 1-Click Templates & Quick Actions
+          TOP BAR: Quick Actions & Status
           ========================================== */}
       <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-3 shadow-lg flex flex-wrap items-center justify-between gap-3">
-        {/* Templates Pills */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-xs font-semibold text-slate-400 mr-1 flex items-center gap-1">
-            <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-            Типовые ЖК:
-          </span>
-          {COMPLEX_PRESET_TEMPLATES.map(preset => (
-            <button
-              key={preset.id}
-              onClick={() => handleSelectTemplate(preset)}
-              className="px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700/60 hover:border-sky-500/50 transition-all flex items-center gap-1.5 shadow-sm"
-              title={`${preset.nameRu}: ${preset.description}`}
-            >
-              <span>{preset.name}</span>
-            </button>
-          ))}
+        {/* Title badge */}
+        <div className="flex items-center gap-2">
+          <span className="w-2 h-2 rounded-full bg-sky-400 animate-pulse" />
+          <span className="text-xs font-bold text-slate-200">2D Конструктор застройки</span>
+          <span className="text-[11px] text-slate-500 hidden sm:inline">• Перетаскивайте корпуса из каталога</span>
         </div>
 
         {/* Snapping Toggle & Clear & Stats */}
@@ -569,11 +567,11 @@ export const ComplexBuilder: React.FC<ComplexBuilderProps> = ({
           ========================================== */}
       <div
         ref={containerRef}
-        onWheel={handleWheel}
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
         onMouseDown={handleMouseDownBackground}
+        style={{ touchAction: 'none', overscrollBehavior: 'contain' }}
         className={`relative aspect-square w-full max-w-[650px] mx-auto select-none rounded-2xl border transition-colors overflow-hidden bg-slate-950 flex items-center justify-center shadow-2xl ${
           isDragOver
             ? 'border-sky-400 ring-4 ring-sky-500/20 bg-sky-950/20'
@@ -653,53 +651,58 @@ export const ComplexBuilder: React.FC<ComplexBuilderProps> = ({
           </div>
         )}
 
-        {/* ====================================================
-            TRANSFORMED INNER VIEWPORT (CANVAS + SVG OVERLAY)
-            ==================================================== */}
-        <div
-          className="w-full h-full relative"
-          style={{
-            transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
-            transformOrigin: '0 0',
-            width: '100%',
-            height: '100%',
-          }}
-        >
-          {/* Child Simulation Canvas (FluidSolver / Navier-Stokes) */}
-          {children ? (
-            children
-          ) : (
-            <div className="w-full h-full relative flex items-center justify-center bg-slate-950">
-              <svg className="w-full h-full absolute inset-0 opacity-20">
-                <defs>
-                  <pattern id="builder-grid" width="40" height="40" patternUnits="userSpaceOnUse">
-                    <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#38bdf8" strokeWidth="1" />
-                  </pattern>
-                </defs>
-                <rect width="100%" height="100%" fill="url(#builder-grid)" />
-              </svg>
-              <div className="text-center text-xs text-slate-500 z-0 pointer-events-none">
-                Перетащите блок из каталога ниже
-              </div>
+        {/* Child Simulation Canvas (FluidSolver / Navier-Stokes) — ALWAYS fills 100% of container */}
+        {children ? (
+          React.Children.map(children, child => {
+            if (React.isValidElement(child)) {
+              return React.cloneElement(child as React.ReactElement<any>, {
+                zoom,
+                pan,
+              });
+            }
+            return child;
+          })
+        ) : (
+          <div className="w-full h-full relative flex items-center justify-center bg-slate-950">
+            <svg className="w-full h-full absolute inset-0 opacity-20">
+              <defs>
+                <pattern id="builder-grid" width="40" height="40" patternUnits="userSpaceOnUse">
+                  <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#38bdf8" strokeWidth="1" />
+                </pattern>
+              </defs>
+              <rect width="100%" height="100%" fill="url(#builder-grid)" />
+            </svg>
+            <div className="text-center text-xs text-slate-500 z-0 pointer-events-none">
+              Перетащите блок из каталога ниже
             </div>
-          )}
+          </div>
+        )}
 
-          {/* ==========================================
-              SVG INTERACTION OVERLAY (1000 x 1000 space)
-              ========================================== */}
-          <svg
-            viewBox="0 0 1000 1000"
-            className="absolute inset-0 w-full h-full pointer-events-none z-20"
+        {/* ==========================================
+            SVG INTERACTION OVERLAY (1000 x 1000 space)
+            ========================================== */}
+        <svg
+          viewBox="0 0 1000 1000"
+          className="absolute inset-0 w-full h-full pointer-events-none z-20"
+        >
+          {/* Architectural North Arrow Indicator */}
+          <g transform="translate(950, 45)" className="pointer-events-none">
+            <circle r="18" fill="#0f172a" fillOpacity="0.75" stroke="#334155" strokeWidth="1.5" />
+            <polygon points="0,-12 -5,4 0,0 5,4" fill="#38bdf8" />
+            <polygon points="0,0 -5,4 0,12 5,4" fill="#64748b" />
+            <text x="0" y="-14" textAnchor="middle" fill="#38bdf8" fontSize="9" fontWeight="bold">
+              С
+            </text>
+          </g>
+
+          {/* Group transformed by camera zoom and pan */}
+          <g
+            transform={`translate(500, 500) translate(${
+              (pan.x / (containerRef.current?.clientWidth || 650)) * 1000
+            }, ${
+              (pan.y / (containerRef.current?.clientHeight || 650)) * 1000
+            }) scale(${zoom}) translate(-500, -500)`}
           >
-            {/* Architectural North Arrow Indicator */}
-            <g transform="translate(950, 45)" className="pointer-events-none">
-              <circle r="18" fill="#0f172a" fillOpacity="0.75" stroke="#334155" strokeWidth="1.5" />
-              <polygon points="0,-12 -5,4 0,0 5,4" fill="#38bdf8" />
-              <polygon points="0,0 -5,4 0,12 5,4" fill="#64748b" />
-              <text x="0" y="-14" textAnchor="middle" fill="#38bdf8" fontSize="9" fontWeight="bold">
-                С
-              </text>
-            </g>
 
             {/* Render all buildings for interaction */}
             {buildings.map(b => {
@@ -727,16 +730,6 @@ export const ComplexBuilder: React.FC<ComplexBuilderProps> = ({
                     onSelectBuilding(b.id);
                   }}
                 >
-                  {/* 1. Crisp 2D Architectural Drop Shadow */}
-                  {!isTree && (
-                    <polygon
-                      points={ptsString}
-                      transform="translate(4, 5)"
-                      fill="rgba(0, 0, 0, 0.45)"
-                      className="pointer-events-none"
-                    />
-                  )}
-
                   {/* 2. Main 2D Building Footprint Polygon */}
                   <polygon
                     points={ptsString}
@@ -751,12 +744,12 @@ export const ComplexBuilder: React.FC<ComplexBuilderProps> = ({
                       isSelected
                         ? 1
                         : isHovered
-                        ? 0.95
+                        ? 0.98
                         : isTree
-                        ? 0.45
+                        ? 0.55
                         : isAmenity
-                        ? 0.65
-                        : 0.9
+                        ? 0.75
+                        : 1
                     }
                     stroke={
                       isSelected
@@ -784,20 +777,7 @@ export const ComplexBuilder: React.FC<ComplexBuilderProps> = ({
                     onMouseLeave={() => setHoveredBuildingId(null)}
                   />
 
-                  {/* 3. Architectural 2D Inner Inset Bevel */}
-                  {!isTree && !isAmenity && (
-                    <polygon
-                      points={ptsString}
-                      transform={`translate(${cx * 0.04}, ${cy * 0.04}) scale(0.92)`}
-                      transform-origin={`${cx} ${cy}`}
-                      fill="none"
-                      stroke="rgba(255, 255, 255, 0.25)"
-                      strokeWidth="1"
-                      className="pointer-events-none"
-                    />
-                  )}
-
-                  {/* 4. Compact 2D Architectural Badge (Floor Count) */}
+                  {/* 3. Compact 2D Architectural Badge (Floor Count) */}
                   <g transform={`translate(${cx}, ${cy})`} className="pointer-events-none">
                     <rect
                       x="-22"
@@ -1092,8 +1072,8 @@ export const ComplexBuilder: React.FC<ComplexBuilderProps> = ({
                 )}
               </g>
             )}
-          </svg>
-        </div>
+          </g>
+        </svg>
       </div>
 
       {/* ==========================================
