@@ -1,0 +1,47 @@
+{
+  "type": "FeatureCollection",
+  "name": "Astana Left Bank Mixed High-Rise",
+  "description": "Representative high-rise quarter from Astana Left Bank with asymmetric tower heights (30m to 90m) causing pronounced downwash and street canyon acceleration.",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": { "id": "tower_1", "name": "Dominant Tower", "height": 90.0, "levels": 28 },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[20, 20], [50, 20], [50, 50], [20, 50], [20, 20]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "id": "block_2", "name": "Mid-Rise Block A", "height": 36.0, "levels": 12 },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[70, 20], [140, 20], [140, 45], [70, 45], [70, 20]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "id": "block_3", "name": "Mid-Rise Block B", "height": 36.0, "levels": 12 },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[70, 65], [140, 65], [140, 90], [70, 90], [70, 65]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "id": "tower_4", "name": "Corner Tower", "height": 65.0, "levels": 20 },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[20, 90], [55, 90], [55, 125], [20, 125], [20, 90]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "id": "podium_5", "name": "Commercial Podium", "height": 10.0, "levels": 2 },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[70, 105], [140, 105], [140, 130], [70, 130], [70, 105]]]
+      }
+    }
+  ]
+}
