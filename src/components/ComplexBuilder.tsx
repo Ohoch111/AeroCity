@@ -57,14 +57,13 @@ export interface ComplexBuilderProps {
 
 // Preset architectural color palette popular in modern Astana developments
 const ASTANA_COLOR_SWATCHES = [
-  { name: 'Жемчужный', hex: '#e2e8f0', border: '#cbd5e1' },
-  { name: 'Травертин', hex: '#fef08a', border: '#facc15' },
-  { name: 'Серый гранит', hex: '#64748b', border: '#94a3b8' },
-  { name: 'Темный графит', hex: '#334155', border: '#475569' },
-  { name: 'Ночной кобальт', hex: '#0f172a', border: '#1e293b' },
-  { name: 'Астана-Скай', hex: '#38bdf8', border: '#0284c7' },
-  { name: 'Хвойный зеленый', hex: '#22c55e', border: '#16a34a' },
-  { name: 'Терракотовый', hex: '#f87171', border: '#ef4444' },
+  { name: 'Бумага', hex: '#fffdf7', border: '#111111' },
+  { name: 'Сигнальный жёлтый', hex: '#ffd447', border: '#111111' },
+  { name: 'Тёплый камень', hex: '#a8a397', border: '#111111' },
+  { name: 'Графит', hex: '#111111', border: '#111111' },
+  { name: 'Сигнальный синий', hex: '#153ee8', border: '#111111' },
+  { name: 'Степной зелёный', hex: '#167b54', border: '#111111' },
+  { name: 'Сигнальный красный', hex: '#e43b27', border: '#111111' },
 ];
 
 export const ComplexBuilder: React.FC<ComplexBuilderProps> = ({
@@ -521,10 +520,10 @@ export const ComplexBuilder: React.FC<ComplexBuilderProps> = ({
       {/* ==========================================
           TOP BAR: Quick Actions & Status
           ========================================== */}
-      <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-3 shadow-lg flex flex-wrap items-center justify-between gap-3">
+      <div className="signal-panel p-3 flex flex-wrap items-center justify-between gap-3">
         {/* Title badge */}
         <div className="flex items-center gap-2">
-          <span className="w-2 h-2 rounded-full bg-sky-400 animate-pulse" />
+          <span className="w-2 h-2 bg-sky-400 animate-pulse" />
           <span className="text-xs font-bold text-slate-200">2D Конструктор застройки</span>
           <span className="text-[11px] text-slate-500 hidden sm:inline">• Перетаскивайте корпуса из каталога</span>
         </div>
@@ -545,7 +544,7 @@ export const ComplexBuilder: React.FC<ComplexBuilderProps> = ({
             <span>Стыковка: {enableSnap ? 'ВКЛ' : 'ВЫКЛ'}</span>
           </button>
 
-          <span className="text-[11px] text-slate-400 px-2 py-0.5 rounded bg-slate-950 border border-slate-800 hidden sm:inline-block">
+          <span className="text-[11px] text-slate-400 px-2 py-1 bg-slate-950 border border-slate-800 hidden sm:inline-block">
             Корпусов: <strong className="text-slate-200">{complexStats.totalBlocks}</strong>
             {complexStats.maxFloors > 0 && ` • До ${complexStats.maxFloors} эт.`}
           </span>
@@ -572,14 +571,14 @@ export const ComplexBuilder: React.FC<ComplexBuilderProps> = ({
         onDrop={handleDrop}
         onMouseDown={handleMouseDownBackground}
         style={{ touchAction: 'none', overscrollBehavior: 'contain' }}
-        className={`relative aspect-square w-full max-w-[650px] mx-auto select-none rounded-2xl border transition-colors overflow-hidden bg-slate-950 flex items-center justify-center shadow-2xl ${
+        className={`relative aspect-square w-full max-w-[650px] mx-auto select-none border-2 transition-colors overflow-hidden bg-slate-950 flex items-center justify-center ${
           isDragOver
             ? 'border-sky-400 ring-4 ring-sky-500/20 bg-sky-950/20'
             : 'border-slate-800 hover:border-slate-700'
         } ${isPanning ? 'cursor-grabbing' : 'cursor-default'}`}
       >
         {/* Floating Zoom & Pan Map Controls (Top Right) */}
-        <div className="absolute top-3 right-3 z-30 flex flex-col gap-1.5 bg-slate-900/90 backdrop-blur-md border border-slate-700/80 p-1.5 rounded-xl shadow-2xl">
+        <div className="absolute top-3 right-3 z-30 flex flex-col gap-1.5 bg-slate-900/90 border border-slate-700/80 p-1.5">
           <button
             onClick={() => handleZoomStep(1.2)}
             className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white transition-all border border-slate-700/60"
@@ -620,21 +619,21 @@ export const ComplexBuilder: React.FC<ComplexBuilderProps> = ({
         </div>
 
         {/* Viewport Scale Indicator (Bottom Left) */}
-        <div className="absolute bottom-3 left-3 bg-slate-900/85 backdrop-blur-sm border border-slate-800/80 px-2.5 py-1 rounded-lg text-[10px] text-slate-400 z-30 pointer-events-none flex items-center gap-2 shadow-lg">
+        <div className="absolute bottom-3 left-3 bg-slate-900/85 border border-slate-800/80 px-2.5 py-1 text-[10px] text-slate-400 z-30 pointer-events-none flex items-center gap-2">
           <div className="flex items-center gap-1">
-            <div className="w-8 h-1 bg-sky-400 rounded-full" />
+            <div className="w-8 h-1 bg-sky-400" />
             <span className="font-mono font-bold text-slate-200">
               {Math.round((300 * 0.08) / zoom)} м
             </span>
           </div>
           <span>• Масштаб: {Math.round(zoom * 100)}%</span>
-          {enableSnap && <span className="text-sky-400 font-semibold">• 🧲 Стыковка 0 мм</span>}
+          {enableSnap && <span className="text-sky-400 font-semibold">• Стыковка 0 мм</span>}
         </div>
 
         {/* Selected Building Quick Badge in Canvas Corner */}
         {selectedBuilding && (
-          <div className="absolute top-3 left-3 bg-slate-900/90 border border-slate-700/80 px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-200 z-30 pointer-events-none flex items-center gap-1.5 shadow-lg">
-            <span className="w-2.5 h-2.5 rounded-full bg-sky-400 animate-pulse" />
+          <div className="absolute top-3 left-3 bg-slate-900/90 border border-slate-700/80 px-2.5 py-1 text-xs font-semibold text-slate-200 z-30 pointer-events-none flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 bg-sky-400 animate-pulse" />
             <span className="truncate max-w-[180px]">{selectedBuilding.name}</span>
             <span className="text-[10px] text-sky-300 font-mono">
               ({lengthMeters}м × {widthMeters}м)
@@ -644,8 +643,8 @@ export const ComplexBuilder: React.FC<ComplexBuilderProps> = ({
 
         {/* Drop zone indicator outline */}
         {isDragOver && (
-          <div className="absolute inset-2 border-2 border-dashed border-sky-400 rounded-xl pointer-events-none z-40 flex items-center justify-center bg-sky-500/10">
-            <span className="px-3 py-1.5 rounded-lg bg-sky-600 text-white text-xs font-bold shadow-lg flex items-center gap-1.5">
+          <div className="absolute inset-2 border-2 border-dashed border-sky-400 pointer-events-none z-40 flex items-center justify-center bg-sky-500/10">
+            <span className="px-3 py-2 bg-sky-600 text-white text-xs font-bold flex items-center gap-1.5">
               Отпустите мышь для размещения корпуса
             </span>
           </div>
@@ -664,10 +663,10 @@ export const ComplexBuilder: React.FC<ComplexBuilderProps> = ({
           })
         ) : (
           <div className="w-full h-full relative flex items-center justify-center bg-slate-950">
-            <svg className="w-full h-full absolute inset-0 opacity-20">
+            <svg className="w-full h-full absolute inset-0 opacity-40">
               <defs>
                 <pattern id="builder-grid" width="40" height="40" patternUnits="userSpaceOnUse">
-                  <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#38bdf8" strokeWidth="1" />
+                  <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#111111" strokeWidth="1" />
                 </pattern>
               </defs>
               <rect width="100%" height="100%" fill="url(#builder-grid)" />
@@ -687,10 +686,10 @@ export const ComplexBuilder: React.FC<ComplexBuilderProps> = ({
         >
           {/* Architectural North Arrow Indicator */}
           <g transform="translate(950, 45)" className="pointer-events-none">
-            <circle r="18" fill="#0f172a" fillOpacity="0.75" stroke="#334155" strokeWidth="1.5" />
-            <polygon points="0,-12 -5,4 0,0 5,4" fill="#38bdf8" />
-            <polygon points="0,0 -5,4 0,12 5,4" fill="#64748b" />
-            <text x="0" y="-14" textAnchor="middle" fill="#38bdf8" fontSize="9" fontWeight="bold">
+            <circle r="18" fill="#fffdf7" stroke="#111111" strokeWidth="2" />
+            <polygon points="0,-12 -5,4 0,0 5,4" fill="#e43b27" />
+            <polygon points="0,0 -5,4 0,12 5,4" fill="#a8a397" />
+            <text x="0" y="-14" textAnchor="middle" fill="#111111" fontSize="9" fontWeight="bold">
               С
             </text>
           </g>
@@ -712,6 +711,9 @@ export const ComplexBuilder: React.FC<ComplexBuilderProps> = ({
               const isHovered = hoveredBuildingId === b.id;
               const isTree = b.type === 'windbreak_trees';
               const isAmenity = b.type === 'amenity';
+              const isSignalColor = ASTANA_COLOR_SWATCHES.some(
+                swatch => swatch.hex.toLowerCase() === (b.color || '').toLowerCase()
+              );
 
               const ptsString = b.points
                 .map(p => `${(p.x * 1000).toFixed(1)},${(p.y * 1000).toFixed(1)}`)
@@ -735,10 +737,12 @@ export const ComplexBuilder: React.FC<ComplexBuilderProps> = ({
                     points={ptsString}
                     fill={
                       isTree
-                        ? 'rgba(34, 197, 94, 0.35)'
+                        ? 'rgba(22, 123, 84, 0.25)'
                         : isAmenity
-                        ? 'rgba(249, 115, 22, 0.35)'
-                        : b.color || '#e2e8f0'
+                        ? 'rgba(228, 59, 39, 0.2)'
+                        : isSignalColor
+                        ? b.color
+                        : '#fffdf7'
                     }
                     fillOpacity={
                       isSelected
@@ -753,14 +757,14 @@ export const ComplexBuilder: React.FC<ComplexBuilderProps> = ({
                     }
                     stroke={
                       isSelected
-                        ? '#38bdf8'
+                        ? '#153ee8'
                         : isHovered
                         ? '#60a5fa'
                         : isTree
-                        ? '#22c55e'
+                        ? '#167b54'
                         : isAmenity
-                        ? '#f97316'
-                        : '#1e293b'
+                        ? '#e43b27'
+                        : '#111111'
                     }
                     strokeWidth={isSelected ? 3.5 : isHovered ? 2.5 : 2}
                     strokeDasharray={isTree ? '5,4' : undefined}
@@ -784,10 +788,9 @@ export const ComplexBuilder: React.FC<ComplexBuilderProps> = ({
                       y="-9"
                       width="44"
                       height="18"
-                      rx="4"
-                      fill={isSelected ? '#0284c7' : '#0f172a'}
-                      fillOpacity="0.88"
-                      stroke={isSelected ? '#38bdf8' : '#334155'}
+                      fill={isSelected ? '#153ee8' : '#111111'}
+                      fillOpacity="0.96"
+                      stroke="#111111"
                       strokeWidth="1"
                     />
                     <text
@@ -800,9 +803,9 @@ export const ComplexBuilder: React.FC<ComplexBuilderProps> = ({
                       fontFamily="monospace"
                     >
                       {isTree
-                        ? '🌲 ВП'
+                        ? 'ВП'
                         : isAmenity
-                        ? '⚽ ЗО'
+                        ? 'ЗО'
                         : `${b.floors || Math.round((b.height || 36) / 3)} эт`}
                     </text>
                   </g>
@@ -818,11 +821,9 @@ export const ComplexBuilder: React.FC<ComplexBuilderProps> = ({
                         y="-11"
                         width={Math.max(b.name.length * 7.6 + 32, 80)}
                         height="22"
-                        rx="6"
-                        fill="#0f172a"
-                        stroke="#38bdf8"
+                        fill="#111111"
+                        stroke="#153ee8"
                         strokeWidth="1.5"
-                        className="shadow-xl"
                       />
                       <text
                         x="0"
@@ -850,7 +851,7 @@ export const ComplexBuilder: React.FC<ComplexBuilderProps> = ({
                   cy={activeSnap.snapPoint.y * 1000}
                   r="12"
                   fill="none"
-                  stroke="#38bdf8"
+                  stroke="#153ee8"
                   strokeWidth="2.5"
                   className="animate-ping"
                   opacity="0.8"
@@ -859,8 +860,8 @@ export const ComplexBuilder: React.FC<ComplexBuilderProps> = ({
                   cx={activeSnap.snapPoint.x * 1000}
                   cy={activeSnap.snapPoint.y * 1000}
                   r="5"
-                  fill="#38bdf8"
-                  stroke="#ffffff"
+                  fill="#153ee8"
+                  stroke="#fffdf7"
                   strokeWidth="2"
                 />
                 {/* Guidelines */}
@@ -871,7 +872,7 @@ export const ComplexBuilder: React.FC<ComplexBuilderProps> = ({
                     y1={line.y1 * 1000}
                     x2={line.x2 * 1000}
                     y2={line.y2 * 1000}
-                    stroke="#38bdf8"
+                    stroke="#153ee8"
                     strokeWidth="3"
                     strokeDasharray="4,4"
                   />
@@ -887,10 +888,9 @@ export const ComplexBuilder: React.FC<ComplexBuilderProps> = ({
                     y="-10"
                     width="88"
                     height="18"
-                    rx="4"
-                    fill="#0284c7"
-                    fillOpacity="0.95"
-                    stroke="#bae6fd"
+                    fill="#153ee8"
+                    fillOpacity="1"
+                    stroke="#111111"
                     strokeWidth="1"
                   />
                   <text
@@ -902,7 +902,7 @@ export const ComplexBuilder: React.FC<ComplexBuilderProps> = ({
                     fontWeight="bold"
                     fontFamily="sans-serif"
                   >
-                    🧲 Стыковка 0 мм
+                    Стыковка 0 мм
                   </text>
                 </g>
               </g>
@@ -918,7 +918,7 @@ export const ComplexBuilder: React.FC<ComplexBuilderProps> = ({
                   width={(selectedBBox.maxX - selectedBBox.minX) * 1000 + 16}
                   height={(selectedBBox.maxY - selectedBBox.minY) * 1000 + 16}
                   fill="none"
-                  stroke="#38bdf8"
+                  stroke="#153ee8"
                   strokeWidth="1.5"
                   strokeDasharray="6,4"
                   rx="6"
@@ -935,16 +935,15 @@ export const ComplexBuilder: React.FC<ComplexBuilderProps> = ({
                     y="-8"
                     width="64"
                     height="16"
-                    rx="3"
-                    fill="#0f172a"
-                    stroke="#38bdf8"
+                    fill="#111111"
+                    stroke="#153ee8"
                     strokeWidth="1"
                   />
                   <text
                     x="0"
                     y="4"
                     textAnchor="middle"
-                    fill="#38bdf8"
+                    fill="#fffdf7"
                     fontSize="9"
                     fontWeight="bold"
                     fontFamily="monospace"
@@ -963,16 +962,15 @@ export const ComplexBuilder: React.FC<ComplexBuilderProps> = ({
                     y="-8"
                     width="48"
                     height="16"
-                    rx="3"
-                    fill="#0f172a"
-                    stroke="#38bdf8"
+                    fill="#111111"
+                    stroke="#153ee8"
                     strokeWidth="1"
                   />
                   <text
                     x="0"
                     y="4"
                     textAnchor="middle"
-                    fill="#38bdf8"
+                    fill="#fffdf7"
                     fontSize="9"
                     fontWeight="bold"
                     fontFamily="monospace"
@@ -988,8 +986,8 @@ export const ComplexBuilder: React.FC<ComplexBuilderProps> = ({
                     cx={pt.x * 1000}
                     cy={pt.y * 1000}
                     r="4"
-                    fill="#ffffff"
-                    stroke="#0284c7"
+                    fill="#fffdf7"
+                    stroke="#153ee8"
                     strokeWidth="2"
                   />
                 ))}
@@ -999,8 +997,8 @@ export const ComplexBuilder: React.FC<ComplexBuilderProps> = ({
                   cx={selectedBBox.center.x * 1000}
                   cy={selectedBBox.center.y * 1000}
                   r="4.5"
-                  fill="#38bdf8"
-                  stroke="#ffffff"
+                  fill="#153ee8"
+                  stroke="#fffdf7"
                   strokeWidth="1.5"
                 />
 
@@ -1027,7 +1025,7 @@ export const ComplexBuilder: React.FC<ComplexBuilderProps> = ({
                   <circle
                     r="14"
                     fill="#0284c7"
-                    stroke="#ffffff"
+                    stroke="#fffdf7"
                     strokeWidth="2.5"
                     className="hover:fill-sky-400 transition-colors drop-shadow-md"
                   />
@@ -1053,16 +1051,15 @@ export const ComplexBuilder: React.FC<ComplexBuilderProps> = ({
                       y="-10"
                       width="48"
                       height="20"
-                      rx="4"
-                      fill="#0f172a"
-                      stroke="#38bdf8"
+                      fill="#111111"
+                      stroke="#153ee8"
                       strokeWidth="1"
                     />
                     <text
                       x="0"
                       y="3"
                       textAnchor="middle"
-                      fill="#38bdf8"
+                      fill="#fffdf7"
                       fontSize="11"
                       fontWeight="bold"
                     >
@@ -1082,7 +1079,7 @@ export const ComplexBuilder: React.FC<ComplexBuilderProps> = ({
       {selectedBuilding ? (
         <div
           onClick={e => e.stopPropagation()}
-          className="bg-slate-900/95 border border-sky-500/40 rounded-2xl p-4 shadow-xl flex flex-col gap-3.5 transition-all"
+          className="signal-panel border-sky-500/40 p-4 flex flex-col gap-3.5 transition-all"
         >
           {/* Top row: Name & Quick Actions */}
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 pb-3">
@@ -1341,7 +1338,7 @@ export const ComplexBuilder: React.FC<ComplexBuilderProps> = ({
             </span>
           </div>
           <span className="text-[11px] text-slate-500 hidden md:inline">
-            🧲 Магнитная стыковка активна
+            Магнитная стыковка активна
           </span>
         </div>
       )}

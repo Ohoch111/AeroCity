@@ -239,12 +239,12 @@ export const SimulationCanvas: React.FC<SimulationCanvasProps> = ({
         {/* Dynamic Probe Floating Tooltip */}
         {probeData.visible && (
           <div
-            className="absolute pointer-events-none z-30 bg-slate-900/95 backdrop-blur-md border border-slate-700 rounded-xl p-2.5 shadow-2xl text-xs space-y-1 transform -translate-x-1/2 -translate-y-full -mt-3 min-w-[190px]"
+            className="signal-panel absolute pointer-events-none z-30 p-2.5 text-xs space-y-1 transform -translate-x-1/2 -translate-y-full -mt-3 min-w-[190px]"
             style={{ left: `${probeData.x}px`, top: `${probeData.y}px` }}
           >
-            <div className="flex items-center justify-between border-b border-slate-800 pb-1">
+            <div className="flex items-center justify-between border-b border-black pb-1">
               <span className="font-semibold text-slate-200">
-                {probeData.isSolid ? '🏢 Контур здания' : probeData.isTree ? '🌲 Лесополоса' : '💨 Ветровой поток'}
+              {probeData.isSolid ? 'Контур здания' : probeData.isTree ? 'Лесополоса' : 'Ветровой поток'}
               </span>
               <span className="font-bold text-sky-400 text-sm">{probeData.speed} м/с</span>
             </div>
@@ -268,21 +268,21 @@ export const SimulationCanvas: React.FC<SimulationCanvasProps> = ({
         )}
 
         {/* Bottom Legend Compact Bar */}
-        <div className="absolute bottom-3 left-3 bg-slate-900/90 backdrop-blur-md rounded-xl px-3 py-1.5 border border-slate-800 flex items-center gap-3 text-xs z-10 pointer-events-none">
+        <div className="signal-map-legend absolute bottom-3 left-3 bg-slate-900/90 px-3 py-1.5 border border-slate-800 flex items-center gap-3 text-xs z-10 pointer-events-none">
           <div className="flex items-center gap-2">
-            <span className="text-[10px] text-slate-400 font-medium">Аэродинамика:</span>
+            <span className="text-[10px] text-slate-400 font-medium">Поток:</span>
             <div className="w-24 h-2 rounded-full bg-gradient-to-r from-emerald-500 via-sky-400 via-amber-400 to-rose-500 border border-slate-700" />
             <span className="text-[10px] text-slate-300 font-mono font-bold">{config.windSpeed} м/с</span>
           </div>
 
-          <div className="flex items-center gap-2.5 text-[10px]">
+          <div className="signal-map-legend-keys flex items-center gap-2.5 text-[10px]">
             <span className="flex items-center gap-1 text-emerald-400 font-medium">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block" />
-              Штиль во дворе (&lt;4)
+              Штиль &lt;4
             </span>
             <span className="flex items-center gap-1 text-rose-400 font-medium">
               <span className="w-1.5 h-1.5 rounded-full bg-rose-500 inline-block" />
-              Вентури (&gt;15)
+              Вентури &gt;15
             </span>
           </div>
         </div>

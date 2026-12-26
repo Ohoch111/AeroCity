@@ -2,28 +2,497 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  color-scheme: light;
+  --signal-paper: #f3f0e6;
+  --signal-paper-deep: #e6e1d4;
+  --signal-surface: #fffdf7;
+  --signal-ink: #111111;
+  --signal-muted: #595959;
+  --signal-line: #bdb8ac;
+  --signal-blue: #153ee8;
+  --signal-red: #e43b27;
+  --signal-yellow: #ffd447;
+  --signal-green: #167b54;
+}
+
 @layer base {
   body {
-    @apply bg-slate-950 text-slate-100 antialiased selection:bg-sky-500 selection:text-white;
+    margin: 0;
+    background: var(--signal-paper);
+    color: var(--signal-ink);
+    font-family: Arial, Helvetica, sans-serif;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    -webkit-font-smoothing: antialiased;
+  }
+
+  *:focus-visible {
+    outline: 3px solid var(--signal-red);
+    outline-offset: 3px;
   }
 }
 
-/* Custom sleek dark scrollbar */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+#root {
+  min-height: 100vh;
 }
 
-::-webkit-scrollbar-track {
-  background: #0f172a;
+.signal-app {
+  min-height: 100vh;
+  color: var(--signal-ink);
+  background-color: var(--signal-paper);
+  background-image:
+    linear-gradient(to right, rgba(17, 17, 17, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(17, 17, 17, 0.035) 1px, transparent 1px);
+  background-size: 30px 30px;
 }
 
-::-webkit-scrollbar-thumb {
-  background: #334155;
-  border-radius: 9999px;
+.signal-main {
+  max-width: 1600px;
+  padding: 22px 24px 48px;
 }
 
-::-webkit-scrollbar-thumb:hover {
-  background: #475569;
+.tabular-telemetry {
+  font-family: Consolas, "Courier New", monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.signal-nav {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  color: var(--signal-ink);
+  background: var(--signal-paper);
+  border-bottom: 3px solid var(--signal-ink);
+}
+
+.signal-nav-inner {
+  max-width: 1600px;
+  min-height: 66px;
+  margin: 0 auto;
+  padding: 9px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.signal-brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.signal-brand-mark {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  color: white;
+  background: var(--signal-red);
+  font-size: 20px;
+  font-weight: 900;
+}
+
+.signal-brand-name {
+  margin: 0;
+  color: var(--signal-ink);
+  font-size: 17px;
+  font-weight: 900;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+
+.signal-brand-meta {
+  margin-top: 5px;
+  color: var(--signal-muted);
+  font: 10px/1.2 Consolas, "Courier New", monospace;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.signal-action {
+  min-height: 44px;
+  padding: 9px 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 2px solid var(--signal-ink);
+  border-radius: 0;
+  color: white;
+  background: var(--signal-blue);
+  font: 800 11px/1.2 Arial, Helvetica, sans-serif;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.signal-action:hover {
+  color: var(--signal-ink);
+  background: var(--signal-yellow);
+}
+
+.signal-panel {
+  color: var(--signal-ink);
+  background: var(--signal-surface);
+  border: 2px solid var(--signal-ink);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.signal-eyebrow {
+  color: var(--signal-muted);
+  font: 800 9px/1.3 Consolas, "Courier New", monospace;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.signal-hint {
+  color: var(--signal-muted);
+  font: 10px/1.4 Consolas, "Courier New", monospace;
+}
+
+.signal-icon-button,
+.signal-mode-button,
+.signal-preset {
+  min-height: 44px;
+  border: 1.5px solid var(--signal-ink);
+  border-radius: 0;
+  font: 700 11px/1.25 Arial, Helvetica, sans-serif;
+  transition: background-color 120ms ease, color 120ms ease;
+  cursor: pointer;
+}
+
+.signal-icon-button {
+  width: 44px;
+  display: inline-grid;
+  place-items: center;
+  color: var(--signal-ink);
+  background: var(--signal-surface);
+}
+
+.signal-icon-button:hover,
+.signal-mode-button:hover,
+.signal-preset:hover {
+  background: var(--signal-yellow);
+  color: var(--signal-ink);
+}
+
+.signal-icon-button.is-warning {
+  color: var(--signal-ink);
+  background: var(--signal-yellow);
+}
+
+.signal-compass {
+  border-color: var(--signal-ink);
+  background-color: var(--signal-paper-deep);
+  background-image:
+    linear-gradient(to right, rgba(17, 17, 17, 0.1) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(17, 17, 17, 0.1) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+.signal-compass-point {
+  min-width: 32px;
+  min-height: 32px;
+  border: 1px solid transparent;
+  color: var(--signal-muted);
+  background: var(--signal-paper);
+  touch-action: manipulation;
+}
+
+.signal-compass-point:hover,
+.signal-compass-point.is-prevailing {
+  color: var(--signal-red);
+}
+
+.signal-compass-point.is-active {
+  border-color: var(--signal-ink);
+  color: white;
+  background: var(--signal-blue);
+}
+
+.signal-wind-arrow {
+  width: 5px;
+  height: 54px;
+  background: var(--signal-red);
+}
+
+.signal-wind-arrow-head {
+  position: absolute;
+  top: -7px;
+  left: 50%;
+  width: 0;
+  height: 0;
+  border-right: 8px solid transparent;
+  border-bottom: 12px solid var(--signal-red);
+  border-left: 8px solid transparent;
+  transform: translateX(-50%);
+}
+
+.signal-compass-hub {
+  width: 13px;
+  height: 13px;
+  border: 2px solid var(--signal-ink);
+  background: var(--signal-yellow);
+}
+
+.signal-map-legend {
+  max-width: calc(100% - 1.5rem);
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+
+.signal-map-legend-keys {
+  flex-wrap: wrap;
+}
+
+.signal-preset {
+  padding: 7px 9px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+  text-align: left;
+  color: var(--signal-ink);
+  background: var(--signal-paper);
+}
+
+.signal-preset.signal-blue.is-active,
+.signal-mode-button.is-active {
+  color: white;
+  background: var(--signal-blue);
+}
+
+.signal-preset.signal-red.is-active {
+  color: white;
+  background: var(--signal-red);
+}
+
+.signal-preset.signal-yellow.is-active,
+.signal-mode-button.is-safe {
+  color: var(--signal-ink);
+  background: var(--signal-yellow);
+}
+
+.signal-mode-button {
+  padding: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  color: var(--signal-ink);
+  background: var(--signal-paper);
+}
+
+.signal-panel h2,
+.signal-panel h3,
+.signal-panel h4 {
+  color: var(--signal-ink);
+}
+
+.signal-toast {
+  color: var(--signal-ink);
+  background: var(--signal-yellow);
+  border: 2px solid var(--signal-ink);
+  box-shadow: 4px 4px 0 var(--signal-ink);
+}
+
+.signal-compass {
+  color: var(--signal-blue);
+  background: var(--signal-surface);
+  border-color: var(--signal-ink);
+}
+
+.bg-cad-grid {
+  background-color: var(--signal-paper-deep);
+  background-image:
+    linear-gradient(to right, rgba(17, 17, 17, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(17, 17, 17, 0.06) 1px, transparent 1px);
+  background-size: 30px 30px;
+}
+
+.cad-frame::before,
+.cad-frame::after {
+  display: none;
+}
+
+.signal-app button:not(:disabled) {
+  touch-action: manipulation;
+}
+
+.signal-app button:disabled {
+  cursor: not-allowed;
+}
+
+.signal-app input[type="range"] {
+  accent-color: var(--signal-blue);
+}
+
+.signal-app input[type="text"],
+.signal-app input[type="password"],
+.signal-app select {
+  min-height: 42px;
+  border-radius: 0 !important;
+  color: var(--signal-ink);
+  background: var(--signal-surface);
+  border-color: var(--signal-ink);
+}
+
+.signal-app .rounded,
+.signal-app .rounded-sm,
+.signal-app .rounded-md,
+.signal-app .rounded-lg,
+.signal-app .rounded-xl,
+.signal-app .rounded-2xl,
+.signal-app .rounded-3xl {
+  border-radius: 0 !important;
+}
+
+.signal-app [class*="shadow"] {
+  box-shadow: none !important;
+}
+
+.signal-app [class~="bg-slate-950"] { background-color: var(--signal-paper-deep); }
+.signal-app [class~="bg-slate-950/40"] { background-color: #efede5; }
+.signal-app [class~="bg-slate-950/50"] { background-color: #eeece4; }
+.signal-app [class~="bg-slate-950/60"] { background-color: #ece9df; }
+.signal-app [class~="bg-slate-950/70"] { background-color: #e9e6dc; }
+.signal-app [class~="bg-slate-950/80"],
+.signal-app [class~="bg-slate-900/85"] { background-color: #e6e1d4; }
+.signal-app [class~="bg-slate-950/80"].backdrop-blur-sm {
+  background-color: rgba(17, 17, 17, 0.62);
+}
+.signal-app [class~="bg-slate-900"] { background-color: var(--signal-surface); }
+.signal-app [class~="bg-slate-900/50"] { background-color: rgba(255, 253, 247, 0.82); }
+.signal-app [class~="bg-slate-900/60"] { background-color: rgba(255, 253, 247, 0.86); }
+.signal-app [class~="bg-slate-900/90"] { background-color: rgba(255, 253, 247, 0.96); }
+.signal-app [class~="bg-slate-900/95"] { background-color: rgba(255, 253, 247, 0.98); }
+.signal-app [class~="bg-slate-800"] { background-color: #ddd8ce; }
+.signal-app [class~="bg-slate-800/80"] { background-color: #ddd8ce; }
+.signal-app [class~="bg-slate-700"] { background-color: var(--signal-blue); }
+.signal-app [class~="bg-slate-600"] { background-color: #77736a; }
+
+.signal-app [class~="text-slate-100"],
+.signal-app [class~="text-slate-200"] { color: var(--signal-ink); }
+.signal-app [class~="text-slate-300"] { color: #353535; }
+.signal-app [class~="text-slate-400"] { color: var(--signal-muted); }
+.signal-app [class~="text-slate-500"],
+.signal-app [class~="text-slate-600"] { color: #62615c; }
+
+.signal-app [class~="border-slate-800"] { border-color: var(--signal-ink); }
+.signal-app [class~="border-slate-800/80"] { border-color: #3f3d37; }
+.signal-app [class~="border-slate-700"],
+.signal-app [class~="border-slate-700/80"],
+.signal-app [class~="border-slate-700/60"] { border-color: #77736a; }
+.signal-app [class~="border-slate-600"] { border-color: #77736a; }
+
+.signal-app [class~="bg-sky-400"],
+.signal-app [class~="bg-sky-500"],
+.signal-app [class~="bg-sky-600"],
+.signal-app [class~="bg-indigo-600"] { background-color: var(--signal-blue); }
+.signal-app [class~="bg-sky-500/10"] { background-color: rgba(21, 62, 232, 0.08); }
+.signal-app [class~="bg-sky-500/15"],
+.signal-app [class~="bg-sky-500/20"],
+.signal-app [class~="bg-sky-500/30"] { background-color: rgba(21, 62, 232, 0.13); }
+.signal-app [class~="bg-sky-950/20"],
+.signal-app [class~="bg-sky-950/80"] { background-color: rgba(21, 62, 232, 0.1); }
+.signal-app [class~="text-sky-200"],
+.signal-app [class~="text-sky-300"],
+.signal-app [class~="text-sky-400"] { color: var(--signal-blue); }
+.signal-app [class~="border-sky-400"],
+.signal-app [class~="border-sky-500"],
+.signal-app [class~="border-sky-500/30"],
+.signal-app [class~="border-sky-500/40"],
+.signal-app [class~="border-sky-500/50"],
+.signal-app [class~="border-sky-800/50"] { border-color: var(--signal-blue); }
+.signal-app [class~="hover:bg-sky-500"]:hover,
+.signal-app [class~="hover:bg-sky-400"]:hover,
+.signal-app [class~="hover:bg-sky-600"]:hover { background-color: var(--signal-blue); }
+.signal-app [class~="bg-indigo-500"],
+.signal-app [class~="hover:bg-indigo-500"]:hover { background-color: var(--signal-blue); }
+
+.signal-app [class~="bg-rose-500"] { background-color: var(--signal-red); }
+.signal-app [class~="bg-rose-500/10"] { background-color: rgba(228, 59, 39, 0.1); }
+.signal-app [class~="bg-rose-500/20"] { background-color: rgba(228, 59, 39, 0.15); }
+.signal-app [class~="bg-rose-500/30"] { background-color: rgba(228, 59, 39, 0.2); }
+.signal-app [class~="text-rose-200"],
+.signal-app [class~="text-rose-300"],
+.signal-app [class~="text-rose-400"] { color: #b72b1d; }
+.signal-app [class~="border-rose-500/30"],
+.signal-app [class~="border-rose-500/40"] { border-color: var(--signal-red); }
+
+.signal-app [class~="bg-emerald-500"] { background-color: var(--signal-green); }
+.signal-app [class~="bg-emerald-500/10"] { background-color: rgba(22, 123, 84, 0.1); }
+.signal-app [class~="bg-emerald-500/20"] { background-color: rgba(22, 123, 84, 0.16); }
+.signal-app [class~="text-emerald-300"],
+.signal-app [class~="text-emerald-400"] { color: #126341; }
+.signal-app [class~="border-emerald-400"],
+.signal-app [class~="border-emerald-500/20"],
+.signal-app [class~="border-emerald-500/25"] { border-color: var(--signal-green); }
+
+.signal-app [class~="bg-amber-400"],
+.signal-app [class~="bg-amber-500"],
+.signal-app [class~="bg-yellow-500"] { background-color: var(--signal-yellow); }
+.signal-app [class~="bg-amber-500/20"],
+.signal-app [class~="bg-yellow-500/20"] { background-color: rgba(255, 212, 71, 0.25); }
+.signal-app [class~="bg-orange-500/20"] { background-color: rgba(228, 59, 39, 0.15); }
+.signal-app [class~="text-amber-300"],
+.signal-app [class~="text-amber-400"],
+.signal-app [class~="text-yellow-400"] { color: #765900; }
+.signal-app [class~="border-amber-400"] { border-color: #9a7500; }
+
+.signal-app [class~="bg-orange-500"] { background-color: var(--signal-red); }
+.signal-app [class~="text-orange-400"] { color: #b72b1d; }
+.signal-app [class~="bg-cyan-500/20"] { background-color: rgba(21, 62, 232, 0.12); }
+.signal-app [class~="text-cyan-300"],
+.signal-app [class~="text-cyan-400"] { color: var(--signal-blue); }
+.signal-app [class~="border-cyan-400"] { border-color: var(--signal-blue); }
+
+.signal-app [class~="hover:bg-slate-700"]:hover,
+.signal-app [class~="hover:bg-slate-800"]:hover { background-color: var(--signal-blue); color: white; }
+.signal-app [class~="hover:text-white"]:hover { color: white; }
+.signal-app [class~="bg-gradient-to-r"] {
+  background-image: linear-gradient(to right, var(--signal-green), var(--signal-yellow), var(--signal-red));
+}
+
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: var(--signal-paper); }
+::-webkit-scrollbar-thumb { background: #777777; border: 2px solid var(--signal-paper); }
+::-webkit-scrollbar-thumb:hover { background: var(--signal-blue); }
+
+@media (max-width: 760px) {
+  .signal-nav-inner { align-items: flex-start; flex-direction: column; padding: 10px 16px; gap: 9px; }
+  .signal-main { padding: 16px 14px 36px; }
+}
+
+@media (max-width: 420px) {
+  .signal-map-legend {
+    left: 8px;
+    bottom: 8px;
+    padding: 6px 8px;
+    gap: 5px;
+    font-size: 9px;
+  }
+
+  .signal-map-legend > div:first-child {
+    gap: 5px;
+  }
+
+  .signal-map-legend .w-24 {
+    width: 56px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

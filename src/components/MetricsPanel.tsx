@@ -9,8 +9,8 @@ interface MetricsPanelProps {
 export const MetricsPanel: React.FC<MetricsPanelProps> = ({ metrics }) => {
   if (!metrics) {
     return (
-      <div className="bg-slate-900/90 rounded-2xl border border-slate-800 p-4 animate-pulse text-xs text-slate-500">
-        Вычисление параметров аэродинамики...
+      <div className="signal-panel p-4 animate-pulse text-xs tabular-telemetry text-slate-400">
+        РАСЧЁТ АЭРОДИНАМИКИ...
       </div>
     );
   }
@@ -26,39 +26,41 @@ export const MetricsPanel: React.FC<MetricsPanelProps> = ({ metrics }) => {
   } = metrics;
 
   return (
-    <div className="bg-slate-900/90 rounded-2xl border border-slate-800 p-4 shadow-xl space-y-4">
-      <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+    <div className="signal-panel p-4 space-y-4">
+      <div className="flex items-center justify-between border-b-2 border-black pb-2.5">
         <div className="flex items-center gap-2">
-          <Gauge className="w-5 h-5 text-sky-400" />
-          <h3 className="text-sm font-semibold text-slate-100">Аэродинамический аудит ЖК</h3>
+          <Gauge className="w-4 h-4 text-[#153EE8]" />
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-100 tabular-telemetry">
+            Аэродинамический аудит
+          </h3>
         </div>
-        <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-800">
-          <Award className="w-3.5 h-3.5 text-amber-400" />
-          <span>Комфорт: </span>
+        <div className="flex items-center gap-1.5 px-2 py-1 text-xs font-bold bg-[#FFD447] border border-black tabular-telemetry">
+          <Award className="w-3.5 h-3.5 text-black" />
+          <span className="text-slate-400">ИНДЕКС:</span>
           <span className={comfortScore > 75 ? 'text-emerald-400' : comfortScore > 50 ? 'text-amber-400' : 'text-rose-400'}>
-            {comfortScore} / 100
+            {comfortScore}/100
           </span>
         </div>
       </div>
 
       {/* Grid of Key Numerical Indicators */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
         {/* Venturi Acceleration */}
-        <div className="bg-slate-950/70 p-3 rounded-xl border border-slate-800">
-          <span className="text-[11px] text-slate-400 block mb-1">Эффект Вентури</span>
+        <div className="bg-[#E6E1D4] p-2.5 border border-black">
+          <span className="text-[10px] uppercase tracking-wider text-slate-400 block mb-1">Эффект Вентури</span>
           <div className="flex items-baseline gap-1">
-            <span className={`text-xl font-bold ${venturiAccelerationFactor > 1.3 ? 'text-rose-400' : 'text-emerald-400'}`}>
-              x{venturiAccelerationFactor}
+            <span className={`text-lg font-bold tabular-telemetry ${venturiAccelerationFactor > 1.3 ? 'text-rose-400' : 'text-emerald-400'}`}>
+              ×{venturiAccelerationFactor}
             </span>
             <ArrowUpRight className={`w-3.5 h-3.5 ${venturiAccelerationFactor > 1.3 ? 'text-rose-400' : 'text-emerald-400'}`} />
           </div>
-          <span className="text-[10px] text-slate-500">
-            {venturiAccelerationFactor > 1.3 ? 'Ускорение в узких арках' : 'Нормальный обтекаемый поток'}
+          <span className="text-[10px] text-slate-500 leading-tight block mt-0.5">
+            {venturiAccelerationFactor > 1.3 ? 'Ускорение в арках' : 'Ламинарный поток'}
           </span>
         </div>
 
         {/* Max Velocity */}
-        <div className="bg-slate-950/70 p-3 rounded-xl border border-slate-800">
+        <div className="bg-slate-950/70 p-3 border border-slate-800">
           <span className="text-[11px] text-slate-400 block mb-1">Пик скорости в коридорах</span>
           <div className="flex items-baseline gap-1">
             <span className="text-xl font-bold text-sky-300">{maxVelocity}</span>
@@ -70,7 +72,7 @@ export const MetricsPanel: React.FC<MetricsPanelProps> = ({ metrics }) => {
         </div>
 
         {/* Courtyard Average */}
-        <div className="bg-slate-950/70 p-3 rounded-xl border border-slate-800 col-span-2 sm:col-span-1">
+        <div className="bg-slate-950/70 p-3 border border-slate-800 col-span-2 sm:col-span-1">
           <span className="text-[11px] text-slate-400 block mb-1">Средняя скорость во дворе</span>
           <div className="flex items-baseline gap-1">
             <span className={`text-xl font-bold ${avgCourtyardVelocity < 6 ? 'text-emerald-400' : 'text-amber-400'}`}>
@@ -97,7 +99,11 @@ export const MetricsPanel: React.FC<MetricsPanelProps> = ({ metrics }) => {
         </div>
 
         {/* Multi-segment Progress Bar */}
-        <div className="w-full h-3 rounded-full bg-slate-950 flex overflow-hidden border border-slate-800">
+        <div
+          className="w-full h-3 bg-slate-950 flex overflow-hidden border border-slate-800"
+          role="img"
+          aria-label={`Комфорт: ${pedestrianComfort.calmPercent}% штиль, ${pedestrianComfort.pleasantPercent}% прогулки, ${pedestrianComfort.breezyPercent}% ветрено, ${pedestrianComfort.uncomfortablePercent}% дискомфорт, ${pedestrianComfort.dangerousPercent}% опасный ветер`}
+        >
           <div
             style={{ width: `${pedestrianComfort.calmPercent}%` }}
             className="bg-emerald-500 transition-all duration-300"

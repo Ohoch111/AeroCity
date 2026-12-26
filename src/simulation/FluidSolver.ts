@@ -25,7 +25,7 @@ export class FluidSolver {
     maxLife: number;
     speed: number;
   }[] = [];
-  private maxParticles = 3200;
+  private maxParticles = 900;
 
   // Cached color maps & offscreen canvas for high-quality GPU smoothing
   private colorMapImageData: ImageData | null = null;
@@ -159,12 +159,8 @@ export class FluidSolver {
     const w = this.width;
     const h = this.height;
 
-    // Convert meteorological wind direction (0 = from North, 90 = from East, etc.)
-    // to vector (angle in radians)
-    // 0 deg: Wind flows from North -> South (v > 0, u = 0)
-    // 90 deg: Wind flows from East -> West (u < 0, v = 0)
-    // 180 deg: Wind flows from South -> North (v < 0, u = 0)
-    // 270 deg: Wind flows from West -> East (u > 0, v = 0)
+    // The compass angle indicates the direction the wind flows toward.
+    // Screen coordinates have positive Y downward.
     const rad = (config.windDirection * Math.PI) / 180;
     const targetU = Math.sin(rad) * config.windSpeed;
     const targetV = -Math.cos(rad) * config.windSpeed;
@@ -262,19 +258,7 @@ export class FluidSolver {
         if (prevY < 0.5) prevY = 0.5;
         if (prevY > h - 1.5) prevY = h - 1.5;
 
-        const i0 = Math.floor(prevX);
-        const i1 = i0 + 1;
-        const j0 = Math.floor(prevY);
-        const j1 = j0 + 1;
-
-        const s1 = prevX - i0;
-        const s0 = 1 - s1;
-        const t1 = prevY - j0;
-        const t0 = 1 - t1;
-
-        d[idx] =
-          s0 * (t0 * d0[this.IX(i0, j0)] + t1 * d0[this.IX(i0, j1)]) +
-          s1 * (t0 * d0[this.IX(i1, j0)] + t1 * d0[this.IX(i1, j1)]);
+        d[idx] = this.sampleVelocity(prevX, prevY, d0);
       }
     }
   }
@@ -366,6 +350,19 @@ export class FluidSolver {
 
         this.u[idx] -= 0.5 * (pRight - pLeft);
         this.v[idx] -= 0.5 * (pDown - pUp);
+
+        if (
+          this.solid[this.IX(x - 1, y)] === 1 ||
+          this.solid[this.IX(x + 1, y)] === 1
+        ) {
+          this.u[idx] = 0;
+        }
+        if (
+          this.solid[this.IX(x, y - 1)] === 1 ||
+          this.solid[this.IX(x, y + 1)] === 1
+        ) {
+          this.v[idx] = 0;
+        }
       }
     }
   }
@@ -384,35 +381,100 @@ export class FluidSolver {
       const x = p.x;
       const y = p.y;
 
-      if (x < 1 || x >= w - 1 || y < 1 || y >= h - 1 || p.life > p.maxLife) {
-        // Respawn along windward border
+      if (
+        x < 1 ||
+        x >= w - 1 ||
+        y < 1 ||
+        y >= h - 1 ||
+        p.life > p.maxLife ||
+        this.isSolidAt(x, y)
+      ) {
         this.respawnParticle(p, targetU, targetV);
         continue;
       }
 
-      const idx = this.IX(Math.floor(x), Math.floor(y));
-      if (this.solid[idx] === 1) {
-        this.respawnParticle(p, targetU, targetV);
-        continue;
-      }
-
-      // Bilinear sample velocity
       const vx = this.sampleVelocity(x, y, this.u);
       const vy = this.sampleVelocity(x, y, this.v);
       p.speed = Math.hypot(vx, vy);
 
       p.prevX = p.x;
       p.prevY = p.y;
-      // Store trail point every frame for visual trail history
-      if (!p.trail) p.trail = [];
-      p.trail.push({ x: p.x, y: p.y });
-      if (p.trail.length > 5) p.trail.shift();
-
-      // Ensure stable advection speed even at high velocities (16-30 m/s)
       const stepFactor = Math.min(0.36, 4.5 / Math.max(1, p.speed));
-      p.x += vx * stepFactor;
-      p.y += vy * stepFactor;
+      const distance = p.speed * stepFactor;
+      const substeps = Math.max(1, Math.ceil(distance / 0.35));
+      const substepTime = stepFactor / substeps;
+      p.trail = [{ x: p.x, y: p.y }];
+
+      for (let step = 0; step < substeps; step++) {
+        const flowX = this.sampleVelocity(p.x, p.y, this.u);
+        const flowY = this.sampleVelocity(p.x, p.y, this.v);
+        const midX = p.x + flowX * substepTime * 0.5;
+        const midY = p.y + flowY * substepTime * 0.5;
+        const midFlowX = this.sampleVelocity(midX, midY, this.u);
+        const midFlowY = this.sampleVelocity(midX, midY, this.v);
+        const nextX = p.x + midFlowX * substepTime;
+        const nextY = p.y + midFlowY * substepTime;
+
+        if (this.isSolidAt(midX, midY) || this.isSolidAt(nextX, nextY)) {
+          const hitX = this.isSolidAt(nextX, nextY) ? nextX : midX;
+          const hitY = this.isSolidAt(nextX, nextY) ? nextY : midY;
+          const normal = this.getWallNormal(hitX, hitY);
+          if (normal) {
+            const intoWall = midFlowX * normal.x + midFlowY * normal.y;
+            const slideX = midFlowX - Math.min(0, intoWall) * normal.x;
+            const slideY = midFlowY - Math.min(0, intoWall) * normal.y;
+            const slideXNext = p.x + slideX * substepTime;
+            const slideYNext = p.y + slideY * substepTime;
+            if (
+              !this.isSolidAt((p.x + slideXNext) * 0.5, (p.y + slideYNext) * 0.5) &&
+              !this.isSolidAt(slideXNext, slideYNext)
+            ) {
+              p.x = slideXNext;
+              p.y = slideYNext;
+              p.trail.push({ x: p.x, y: p.y });
+            }
+          }
+          continue;
+        }
+
+        p.x = nextX;
+        p.y = nextY;
+        p.trail.push({ x: p.x, y: p.y });
+      }
     }
+  }
+
+  private isSolidAt(x: number, y: number): boolean {
+    if (x < 0 || x >= this.width || y < 0 || y >= this.height) return true;
+    return this.solid[this.IX(Math.floor(x), Math.floor(y))] === 1;
+  }
+
+  private getWallNormal(x: number, y: number): { x: number; y: number } | null {
+    const cellX = Math.floor(x);
+    const cellY = Math.floor(y);
+    let nx = 0;
+    let ny = 0;
+
+    for (let oy = -1; oy <= 1; oy++) {
+      for (let ox = -1; ox <= 1; ox++) {
+        if (ox === 0 && oy === 0) continue;
+        const neighborX = cellX + ox;
+        const neighborY = cellY + oy;
+        if (
+          neighborX >= 0 &&
+          neighborX < this.width &&
+          neighborY >= 0 &&
+          neighborY < this.height &&
+          this.solid[this.IX(neighborX, neighborY)] !== 1
+        ) {
+          nx += ox;
+          ny += oy;
+        }
+      }
+    }
+
+    const length = Math.hypot(nx, ny);
+    return length > 0 ? { x: nx / length, y: ny / length } : null;
   }
 
   private respawnParticle(
@@ -424,18 +486,41 @@ export class FluidSolver {
     p.maxLife = 60 + Math.random() * 120;
     p.trail = [];
 
-    // Spawn heavily along windward boundaries to maintain dense visual flow at high speeds
-    if (Math.random() < 0.78) {
-      if (Math.abs(targetU) > Math.abs(targetV)) {
-        p.x = targetU > 0 ? 1 : this.width - 2;
-        p.y = Math.random() * this.height;
+    const horizontalInflow = Math.abs(targetU);
+    const verticalInflow = Math.abs(targetV);
+    for (let attempt = 0; attempt < 64; attempt++) {
+      if (Math.random() < 0.78 && horizontalInflow + verticalInflow > 0) {
+        if (Math.random() * (horizontalInflow + verticalInflow) < horizontalInflow) {
+          p.x = targetU > 0 ? 1 : this.width - 2;
+          p.y = 1 + Math.random() * (this.height - 2);
+        } else {
+          p.x = 1 + Math.random() * (this.width - 2);
+          p.y = targetV > 0 ? 1 : this.height - 2;
+        }
       } else {
-        p.x = Math.random() * this.width;
-        p.y = targetV > 0 ? 1 : this.height - 2;
+        p.x = 1 + Math.random() * (this.width - 2);
+        p.y = 1 + Math.random() * (this.height - 2);
       }
-    } else {
-      p.x = Math.random() * this.width;
-      p.y = Math.random() * this.height;
+      if (!this.isSolidAt(p.x, p.y)) break;
+    }
+
+    if (this.isSolidAt(p.x, p.y)) {
+      let foundAir = false;
+      for (let y = 1; y < this.height - 1 && !foundAir; y++) {
+        for (let x = 1; x < this.width - 1; x++) {
+          if (this.solid[this.IX(x, y)] !== 1) {
+            p.x = x + 0.5;
+            p.y = y + 0.5;
+            foundAir = true;
+            break;
+          }
+        }
+      }
+      if (!foundAir) {
+        p.life = 0;
+        p.trail = [];
+        return;
+      }
     }
     p.prevX = p.x;
     p.prevY = p.y;
@@ -448,12 +533,36 @@ export class FluidSolver {
     const fx = x - x0;
     const fy = y - y0;
 
-    const v00 = field[this.IX(x0, y0)];
-    const v10 = field[this.IX(x0 + 1, y0)];
-    const v01 = field[this.IX(x0, y0 + 1)];
-    const v11 = field[this.IX(x0 + 1, y0 + 1)];
+    const idx00 = this.IX(x0, y0);
+    const idx10 = this.IX(x0 + 1, y0);
+    const idx01 = this.IX(x0, y0 + 1);
+    const idx11 = this.IX(x0 + 1, y0 + 1);
+    let weightedValue = 0;
+    let totalWeight = 0;
 
-    return (1 - fx) * (1 - fy) * v00 + fx * (1 - fy) * v10 + (1 - fx) * fy * v01 + fx * fy * v11;
+    const weight00 = (1 - fx) * (1 - fy);
+    const weight10 = fx * (1 - fy);
+    const weight01 = (1 - fx) * fy;
+    const weight11 = fx * fy;
+
+    if (this.solid[idx00] !== 1) {
+      weightedValue += field[idx00] * weight00;
+      totalWeight += weight00;
+    }
+    if (this.solid[idx10] !== 1) {
+      weightedValue += field[idx10] * weight10;
+      totalWeight += weight10;
+    }
+    if (this.solid[idx01] !== 1) {
+      weightedValue += field[idx01] * weight01;
+      totalWeight += weight01;
+    }
+    if (this.solid[idx11] !== 1) {
+      weightedValue += field[idx11] * weight11;
+      totalWeight += weight11;
+    }
+
+    return totalWeight > 0 ? weightedValue / totalWeight : 0;
   }
 
   /**
@@ -469,14 +578,14 @@ export class FluidSolver {
     const w = this.width;
     const h = this.height;
 
-    // 1. Draw Clean 2D Architectural Master Plan (Blueprint / Dark CAD Grid)
-    ctx.fillStyle = '#0b0f19';
+    // 1. Draw the paper-toned architectural plan.
+    ctx.fillStyle = '#e6e1d4';
     ctx.fillRect(0, 0, canvasWidth, canvasHeight);
 
     // Architectural grid (minor lines)
     const minorStep = canvasWidth / 20; // 50px
     ctx.lineWidth = 1;
-    ctx.strokeStyle = 'rgba(30, 41, 59, 0.4)';
+    ctx.strokeStyle = 'rgba(17, 17, 17, 0.08)';
     ctx.beginPath();
     for (let x = 0; x <= canvasWidth; x += minorStep) {
       ctx.moveTo(x, 0);
@@ -489,7 +598,7 @@ export class FluidSolver {
     ctx.stroke();
 
     // Major 100m grid lines
-    ctx.strokeStyle = 'rgba(51, 65, 85, 0.65)';
+    ctx.strokeStyle = 'rgba(17, 17, 17, 0.16)';
     ctx.beginPath();
     for (let x = 0; x <= canvasWidth; x += minorStep * 4) {
       ctx.moveTo(x, 0);
@@ -539,91 +648,68 @@ export class FluidSolver {
       ctx.restore();
     }
 
-    // 3. Render Streamlines / Animated Flow Particles with Sleek Motion Trails
+    // 3. Render Streamlines / Animated Flow Particles (batched for 60fps on any CPU)
     if (config.showParticles) {
       const scaleX = canvasWidth / w;
       const scaleY = canvasHeight / h;
       const maxWrapDist = canvasWidth * 0.35;
+      const limit = Math.min(this.particles.length, config.particleCount || 900);
 
-      for (const pt of this.particles) {
-        const alpha = Math.sin((pt.life / pt.maxLife) * Math.PI) * 0.95;
-        if (alpha <= 0.04) continue;
+      // Batch 1: Faint motion trails
+      ctx.beginPath();
+      ctx.strokeStyle = 'rgba(21, 62, 232, 0.42)';
+      ctx.lineWidth = 1.3;
+      ctx.lineCap = 'round';
 
-        const speedRatio = pt.speed / Math.max(1, config.windSpeed);
+      for (let i = 0; i < limit; i++) {
+        const pt = this.particles[i];
+        const alpha = Math.sin((pt.life / pt.maxLife) * Math.PI);
+        if (alpha <= 0.08) continue;
 
-        // Pure aerodynamic wind tunnel white smoke (no rainbow green/orange dots!)
-        const r = 255;
-        const g = 255;
-        const b = 255;
-        const lineWidth = speedRatio > 1.2 ? 2.4 : speedRatio < 0.4 ? 1.4 : 1.9;
-
-        // --- Draw trail from history ---
-        const trail = (pt as any).trail as { x: number; y: number }[] | undefined;
-        if (trail && trail.length >= 2) {
-          for (let ti = 1; ti < trail.length; ti++) {
-            const t = ti / trail.length; // 0 at tail, 1 at head
-            const a = alpha * t * 0.85;
-            const x1 = trail[ti - 1].x * scaleX;
-            const y1 = trail[ti - 1].y * scaleY;
-            const x2 = trail[ti].x * scaleX;
-            const y2 = trail[ti].y * scaleY;
-
-            // Only skip genuine boundary wrap teleports
-            if (Math.abs(x2 - x1) > maxWrapDist || Math.abs(y2 - y1) > maxWrapDist) continue;
-
-            ctx.beginPath();
-            ctx.moveTo(x1, y1);
-            ctx.lineTo(x2, y2);
-            ctx.strokeStyle = `rgba(${r},${g},${b},${a.toFixed(2)})`;
-            ctx.lineWidth = Math.max(1.0, lineWidth * t);
-            ctx.lineCap = 'round';
-            ctx.stroke();
+        const trail = pt.trail;
+        if (trail.length >= 2) {
+          for (let point = 1; point < trail.length; point++) {
+            const start = trail[point - 1];
+            const end = trail[point];
+            const x1 = start.x * scaleX;
+            const y1 = start.y * scaleY;
+            const x2 = end.x * scaleX;
+            const y2 = end.y * scaleY;
+            if (Math.abs(x2 - x1) <= maxWrapDist && Math.abs(y2 - y1) <= maxWrapDist) {
+              ctx.moveTo(x1, y1);
+              ctx.lineTo(x2, y2);
+            }
           }
         }
+      }
+      ctx.stroke();
 
-        // --- Draw current segment (prev pos → current pos) ---
-        const x1 = pt.prevX * scaleX;
-        const y1 = pt.prevY * scaleY;
+      // Batch 2: Crisp bright particle heads
+      ctx.beginPath();
+      ctx.strokeStyle = 'rgba(17, 17, 17, 0.9)';
+      ctx.lineWidth = 2;
+      ctx.lineCap = 'round';
+
+      for (let i = 0; i < limit; i++) {
+        const pt = this.particles[i];
+        const alpha = Math.sin((pt.life / pt.maxLife) * Math.PI);
+        if (alpha <= 0.08) continue;
+
+        const lastPoint = pt.trail[pt.trail.length - 2] || { x: pt.x, y: pt.y };
+        const x1 = lastPoint.x * scaleX;
+        const y1 = lastPoint.y * scaleY;
         const x2 = pt.x * scaleX;
         const y2 = pt.y * scaleY;
-
         if (Math.abs(x2 - x1) <= maxWrapDist && Math.abs(y2 - y1) <= maxWrapDist) {
-          // Main current streak
-          ctx.beginPath();
           ctx.moveTo(x1, y1);
           ctx.lineTo(x2, y2);
-          ctx.strokeStyle = `rgba(${r},${g},${b},${Math.min(1, alpha * 1.05).toFixed(2)})`;
-          ctx.lineWidth = lineWidth;
-          ctx.lineCap = 'round';
-          ctx.stroke();
-
-          // Luminous glow aura for fast particles (16+ m/s)
-          if (speedRatio > 0.85) {
-            ctx.beginPath();
-            ctx.moveTo(x1, y1);
-            ctx.lineTo(x2, y2);
-            ctx.strokeStyle = `rgba(${r},${g},${b},${(alpha * 0.35).toFixed(2)})`;
-            ctx.lineWidth = lineWidth * 3.2;
-            ctx.lineCap = 'round';
-            ctx.stroke();
-          }
         }
-
-        // Bright glowing particle head
-        ctx.save();
-        ctx.globalAlpha = Math.min(1, alpha * 1.2);
-        ctx.fillStyle = `rgb(${r},${g},${b})`;
-        ctx.shadowBlur = speedRatio > 0.9 ? 8 : 4;
-        ctx.shadowColor = `rgba(${r},${g},${b}, 0.95)`;
-        ctx.beginPath();
-        ctx.arc(x2, y2, lineWidth * 0.85, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
       }
+      ctx.stroke();
     }
 
     // 4. Draw Architectural 2D Scale Bar in bottom-left
-    ctx.strokeStyle = '#94a3b8';
+    ctx.strokeStyle = '#111111';
     ctx.lineWidth = 2;
     const barX = 20;
     const barY = canvasHeight - 20;
@@ -638,7 +724,7 @@ export class FluidSolver {
     ctx.stroke();
 
     ctx.font = '10px monospace';
-    ctx.fillStyle = '#94a3b8';
+    ctx.fillStyle = '#111111';
     ctx.textAlign = 'left';
     ctx.fillText('50 м', barX + barLen + 8, barY + 3);
   }
@@ -652,9 +738,7 @@ export class FluidSolver {
     mode: string
   ): [number, number, number, number] {
     if (mode === 'comfort') {
-      // Smooth continuous Lawson pedestrian comfort criteria
       if (speed <= 4) {
-        // Calm (< 4 m/s) - Courtyard sitting zone: Soft glowing Emerald
         const t = Math.max(0, speed / 4);
         return [
           Math.round(22 + 12 * t),
@@ -663,7 +747,6 @@ export class FluidSolver {
           Math.round(75 - 15 * t),
         ];
       } else if (speed <= 8) {
-        // Pleasant (4-8 m/s) - Strolling: Emerald -> Soft Cyan
         const t = (speed - 4) / 4;
         return [
           Math.round(34 + (56 - 34) * t),
@@ -672,7 +755,6 @@ export class FluidSolver {
           Math.round(60 + (45 - 60) * t),
         ];
       } else if (speed <= 13) {
-        // Breezy (8-13 m/s) - Noticeable wind: Cyan -> Warm Amber
         const t = (speed - 8) / 5;
         return [
           Math.round(56 + (245 - 56) * t),
@@ -681,7 +763,6 @@ export class FluidSolver {
           Math.round(45 + (85 - 45) * t),
         ];
       } else {
-        // Dangerous Venturi gusts (> 13 m/s): Amber -> Vivid Coral Red
         const t = Math.min(1, (speed - 13) / 7);
         return [
           Math.round(245 + (239 - 245) * t),
@@ -691,17 +772,13 @@ export class FluidSolver {
         ];
       }
     } else {
-      // Clean Architectural Aerodynamic Heatmap
-      // Normalized to ambient wind speed so open air is ALWAYS translucent deep ocean blue!
       const base = Math.max(5, inflowSpeed);
       const r = speed / base;
 
       if (r <= 0.35) {
-        // Calm courtyards / leeward wake (< 0.35 v_wind) - Soft Emerald Green
         const t = Math.max(0, r / 0.35);
         return [34, 197, 94, Math.round(75 - 20 * t)];
       } else if (r <= 0.75) {
-        // Sheltered wake transition - Emerald -> Cyan/Teal
         const t = (r - 0.35) / 0.4;
         return [
           Math.round(34 + (14 - 34) * t),
@@ -710,7 +787,6 @@ export class FluidSolver {
           Math.round(55 + (35 - 55) * t),
         ];
       } else if (r <= 1.15) {
-        // Open ambient wind (r ≈ 1.0) - Elegant Translucent Ocean Blue (NEVER ugly brown!)
         const t = (r - 0.75) / 0.4;
         return [
           Math.round(14 + (6 - 14) * t),
@@ -719,7 +795,6 @@ export class FluidSolver {
           Math.round(35 + (25 - 35) * t),
         ];
       } else if (r <= 1.45) {
-        // Accelerated corridor / wind funnel (r > 1.15) - Ocean Blue -> Warm Golden Amber
         const t = (r - 1.15) / 0.3;
         return [
           Math.round(6 + (245 - 6) * t),
@@ -728,7 +803,6 @@ export class FluidSolver {
           Math.round(25 + (100 - 25) * t),
         ];
       } else {
-        // Severe Venturi jet (r > 1.45) - Warm Amber -> Glowing Coral Red
         const t = Math.min(1, (r - 1.45) / 0.55);
         return [
           Math.round(245 + (239 - 245) * t),

@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="AeroCity Wind Lab — концепция инженерной приборной панели городского ветра.">
+  <title>AeroCity — Wind Lab</title>
+  <style>
+    :root{--bg:#0b1115;--panel:#111b20;--panel2:#17242a;--line:#2b4045;--text:#e2eee8;--muted:#9bb0aa;--lime:#c8f169;--cyan:#68d8cf;--red:#ff806d;--r:4px;--mono:"Cascadia Code",Consolas,monospace}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 "Segoe UI",Arial,sans-serif;background-image:linear-gradient(#17303628 1px,transparent 1px),linear-gradient(90deg,#17303628 1px,transparent 1px);background-size:32px 32px}
+    a{color:inherit;text-decoration:none}.shell{max-width:1480px;margin:auto;padding:0 28px}.top{height:68px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);gap:16px}.brand{display:flex;align-items:center;gap:10px;font:700 13px var(--mono);letter-spacing:.1em}.mark{width:30px;height:30px;display:grid;place-items:center;color:var(--bg);background:var(--lime);font:700 18px var(--mono)}.top nav,.tabs{display:flex;gap:8px;flex-wrap:wrap}.top nav a{padding:8px;color:var(--muted);font-size:12px}.top nav a:hover,.top nav a[aria-current=page]{color:var(--lime)}
+    .button{min-height:44px;padding:10px 14px;background:var(--lime);border:1px solid var(--lime);color:#17210e;font:700 12px var(--mono);cursor:pointer}.button.secondary{background:transparent;color:var(--text);border-color:var(--line)}.button:hover{filter:brightness(1.1)}:focus-visible{outline:3px solid var(--cyan);outline-offset:3px}
+    .intro{padding:34px 0 22px;display:grid;grid-template-columns:1fr auto;align-items:end;gap:20px}.eyebrow,.label{font:11px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--cyan)}h1,h2,h3,p{margin-top:0}h1{font:500 clamp(34px,5vw,64px)/1.02 var(--mono);letter-spacing:-.07em;margin:10px 0 12px;max-width:900px}h1 span{color:var(--lime)}.intro p{max-width:690px;color:var(--muted);margin:0}.direction{font:11px var(--mono);color:var(--muted);padding-bottom:5px}
+    .tabs{padding:0 0 18px}.tabs a{padding:8px 11px;border:1px solid var(--line);color:var(--muted);font:11px var(--mono)}.tabs a[aria-current=page]{color:var(--lime);border-color:var(--lime);background:#c8f16912}
+    .workspace{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(290px,.8fr);gap:12px}.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r)}.map-card{overflow:hidden}.map-head{padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line)}.map-head h2,.panel h2{font:600 17px var(--mono);margin:4px 0 0}.live{color:var(--lime);font:10px var(--mono);display:flex;align-items:center;gap:8px}.live i{width:7px;height:7px;border-radius:50%;background:var(--lime);box-shadow:0 0 12px var(--lime)}.map{width:100%;display:block;background:#0d191b}.map-legend{display:flex;gap:16px;flex-wrap:wrap;padding:11px 16px;color:var(--muted);font:10px var(--mono);border-top:1px solid var(--line)}.key{display:flex;align-items:center;gap:7px}.swatch{width:11px;height:11px;background:var(--cyan)}.dash{width:22px;border-top:2px dashed var(--lime)}
+    .panel{padding:16px;display:flex;flex-direction:column;gap:15px}.panel h2{font-size:19px}.windline{display:flex;justify-content:space-between;align-items:center;padding:13px;background:var(--panel2);border:1px solid var(--line)}.windline strong{font:700 42px/.9 var(--mono);color:var(--lime)}.windline small{color:var(--muted);font:11px var(--mono)}.compass{width:48px;height:48px;border:1px solid var(--line);display:grid;place-items:center;color:var(--cyan);font-size:22px;border-radius:50%}
+    .control{display:grid;gap:7px}.control label,.control>span{font:11px var(--mono);color:var(--muted)}input[type=range]{width:100%;accent-color:var(--lime)}.segmented{display:flex;gap:4px}.segmented button{flex:1;min-height:40px;border:1px solid var(--line);background:transparent;color:var(--muted);font:10px var(--mono);cursor:pointer}.segmented button[aria-pressed=true]{color:var(--lime);border-color:var(--lime);background:#c8f16912}
+    .metrics{display:grid;grid-template-columns:1fr 1fr;gap:8px}.metric{padding:11px;background:var(--panel2);border-left:2px solid var(--cyan)}.metric small{display:block;color:var(--muted);font:10px var(--mono)}.metric strong{display:block;margin-top:5px;font:600 24px var(--mono)}.note{color:var(--muted);font-size:10px;margin:0}.section{padding:38px 0 0}.section-head{display:flex;align-items:end;justify-content:space-between;gap:16px;margin-bottom:12px}.section h2{font:600 24px var(--mono);margin:0}.section-head p{margin:0;color:var(--muted);font:11px var(--mono)}
+    .kit{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}.kit-card{padding:16px;background:var(--panel);border:1px solid var(--line)}.kit-card h3{font:11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--cyan);margin:0 0 13px}.palette{display:flex;height:32px;margin-bottom:9px}.palette span{flex:1}.token-caption{font:10px/1.6 var(--mono);color:var(--muted)}.type-display{font:25px var(--mono);color:var(--lime);margin:7px 0}.kit-buttons{display:flex;flex-wrap:wrap;gap:8px}.component-field{padding:9px 10px;border:1px solid var(--line);color:var(--muted);font:11px var(--mono);margin-top:10px}.huddle{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}.voice{padding:14px;background:var(--panel);border:1px solid var(--line)}.voice b{display:block;font:11px var(--mono);color:var(--lime);margin-bottom:7px}.voice p{margin:0;color:var(--muted);font-size:12px}.footer{padding:32px 0 40px;color:var(--muted);font:10px var(--mono);display:flex;justify-content:space-between;gap:12px}
+    @media(max-width:850px){.shell{padding:0 18px}.workspace{grid-template-columns:1fr}.kit{grid-template-columns:1fr 1fr}.huddle{grid-template-columns:1fr 1fr}.intro{grid-template-columns:1fr}.direction{display:none}}
+    @media(max-width:560px){.top{height:auto;padding:12px 0;align-items:flex-start;flex-direction:column}.top nav{gap:2px}.top nav a{padding:7px}.intro{padding-top:25px}.kit,.huddle{grid-template-columns:1fr}.map-head{align-items:flex-start;flex-direction:column}.footer{flex-direction:column}.tabs{gap:5px}.tabs a{font-size:10px;padding:7px}}
+    @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important}}
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="top">
+      <a class="brand" href="02-wind-lab.html" aria-label="AeroCity Wind Lab"><span class="mark" aria-hidden="true">A</span><span>AEROCITY / WIND LAB</span></a>
+      <nav aria-label="Разделы концепта"><a href="#workspace">Поток</a><a href="#system">Токены</a><a href="#huddle">Разбор</a></nav>
+      <a class="button" href="#workspace">НОВЫЙ РАСЧЁТ +</a>
+    </header>
+    <main>
+      <section class="intro"><div><div class="eyebrow">02 / Инженерная лаборатория</div><h1>Читайте поток.<br><span>Не шум интерфейса.</span></h1><p>Инструментальная система для аэродинамического анализа: плотная, точная и спокойная. Каждая подсветка кодирует состояние, а не просто украшает экран.</p></div><div class="direction">Design direction / Wind Lab</div></section>
+      <nav class="tabs" aria-label="Другие дизайн-направления"><a href="01-field-atlas.html">01 Атлас</a><a aria-current="page" href="02-wind-lab.html">02 Wind Lab</a><a href="03-city-journal.html">03 Журнал</a><a href="04-living-isopleths.html">04 Isopleths</a><a href="05-signal-works.html">05 Signal Works</a></nav>
+      <section class="workspace" id="workspace" aria-label="Предпросмотр рабочей области">
+        <article class="card map-card">
+          <div class="map-head"><div><div class="label">DOMAIN / ASTANA / 128 × 128</div><h2>MICROCLIMATE FIELD · RUN 042</h2></div><div class="live"><i></i> SAMPLE FIELD</div></div>
+          <svg class="map" viewBox="0 0 800 480" role="img" aria-label="Тёмная схема расчётной области и линий ветрового потока">
+            <defs><pattern id="grid-b" width="28" height="28" patternUnits="userSpaceOnUse"><path d="M28 0H0V28" fill="none" stroke="#285055" stroke-width=".7"/></pattern><marker id="arrow-b" markerWidth="7" markerHeight="7" refX="5" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7Z" fill="#c8f169"/></marker></defs>
+            <rect width="800" height="480" fill="#0d191b"/><rect width="800" height="480" fill="url(#grid-b)"/>
+            <path d="M0 86H800M0 394H800M128 0V480M690 0V480" stroke="#244046" stroke-width="10"/>
+            <g fill="#1e3437" stroke="#68d8cf" stroke-width="1.5"><path d="M205 73h123v76h-53v90H205z"/><path d="M475 82h169v52h-87v133h-82z"/><path d="M280 310h100v61H280z"/><path d="M494 318h134v82H494z"/><path d="M79 245h90v54H79z"/></g>
+            <g fill="none" stroke="#c8f169" stroke-width="2" stroke-dasharray="5 7" marker-end="url(#arrow-b)"><path d="M8 167C131 166 171 170 197 179S249 192 306 182S394 150 458 162S541 190 786 169"/><path d="M8 204C128 204 169 206 190 217S237 235 299 221S400 182 452 198S541 230 786 207"/><path d="M8 272C91 270 143 277 178 262S226 236 267 252S329 293 403 275S510 252 786 270"/><path d="M8 436C190 436 217 428 257 409S315 389 384 412S499 446 786 428"/></g>
+            <g fill="#ff806d"><circle cx="188" cy="178" r="4"/><circle cx="459" cy="161" r="4"/><circle cx="403" cy="275" r="4"/></g>
+            <g fill="#9bb0aa" font-family="monospace" font-size="10"><text x="25" y="28">N 51°07' / E 71°25'</text><text x="686" y="459">X 064 / Y 032</text><text x="27" y="458">WIND → 225°</text></g>
+          </svg>
+          <div class="map-legend"><span class="key"><i class="dash"></i> vector trace</span><span class="key"><i class="swatch" style="background:#1e3437;border:1px solid #68d8cf"></i> solid mask</span><span class="key" style="color:var(--red)">● point of interest</span><span>Демо-данные / не инженерный отчёт</span></div>
+        </article>
+        <aside class="card panel">
+          <div><div class="label">BOUNDARY CONDITIONS</div><h2>Wind input</h2></div>
+          <div class="windline"><div><small>VELOCITY · REFERENCE</small><div><strong>14</strong> <small>m/s</small></div></div><div class="compass" aria-label="Направление ветра 225 градусов">↙</div></div>
+          <div class="control"><label for="speed-b">INLET SPEED · 2—30 m/s</label><input id="speed-b" type="range" min="2" max="30" value="14"></div>
+          <div class="control"><span>FIELD LAYER</span><div class="segmented" role="group" aria-label="Слой поля"><button type="button" aria-pressed="true">VELOCITY</button><button type="button" aria-pressed="false">COMFORT</button><button type="button" aria-pressed="false">PRESSURE</button></div></div>
+          <div class="metrics"><div class="metric"><small>COURTYARD SCORE</small><strong>72<span style="font-size:12px;color:var(--muted)"> /100</span></strong></div><div class="metric"><small>MAX GUST</small><strong>18.6<span style="font-size:12px"> m/s</span></strong></div></div>
+          <p class="note">Все показатели — макетные значения для демонстрации интерфейса.</p><button class="button" type="button">RUN SCENARIO →</button>
+        </aside>
+      </section>
+      <section class="section" id="system"><div class="section-head"><h2>WIND LAB / UI KIT</h2><p>Density with a clear hierarchy</p></div>
+        <div class="kit">
+          <article class="kit-card"><h3>01 / Color channels</h3><div class="palette"><span style="background:#0b1115"></span><span style="background:#17242a"></span><span style="background:#c8f169"></span><span style="background:#68d8cf"></span><span style="background:#ff806d"></span></div><div class="token-caption">canvas / surface / action / vector / alert</div></article>
+          <article class="kit-card"><h3>02 / Type & scale</h3><div class="type-display">14.0 m/s</div><div class="token-caption">Display + telemetry: monospace<br>Body: system sans, 14–16 px<br>Grid: 4 / 8 / 12 / 16 / 24</div></article>
+          <article class="kit-card"><h3>03 / Components</h3><div class="kit-buttons"><button class="button" type="button">RUN SCENARIO</button><button class="button secondary" type="button">EXPORT</button></div><div class="component-field">Direction · 225° &nbsp; ↓</div><div class="token-caption">Square corners · 1px rules · state color + label</div></article>
+        </div>
+      </section>
+      <section class="section" id="huddle"><div class="section-head"><h2>Design review / role-play</h2><p>Гипотетический командный разбор</p></div><div class="huddle">
+        <article class="voice"><b>CEO · продукт</b><p>Показываем сценарий и решение, а не светофор из десятков KPI.</p></article><article class="voice"><b>CTO · система</b><p>Палитра семантическая: цвет действия, данных и предупреждения не смешивается.</p></article><article class="voice"><b>Инженер · метод</b><p>У слоя есть имя, единицы и источник. Демо-цифры визуально помечены.</p></article><article class="voice"><b>Дизайнер · компромисс</b><p>Оставляем приборную точность, убираем sci-fi свечение и лишние рамки.</p></article>
+      </div></section>
+    </main><footer class="footer"><span>AEROCITY / WIND LAB · CONCEPT 02</span><span>Принцип: акцент подсвечивает смысл, не конкурирует с полем данных.</span></footer>
+  </div>
+</body>
+</html>
